@@ -134,3 +134,15 @@ export async function allocateDocumentNumber(
 }
 
 export function getDocumentNumberingConfig(raw: unknown, type: NumberedDocumentType) { return parseDocumentNumbering(raw, type); }
+
+export function isDocumentCreationEnabled(raw: unknown, type: NumberedDocumentType): boolean {
+  const value = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+  const key: Record<NumberedDocumentType, string> = {
+    TAX_INVOICE: "invoiceCreationEnabled",
+    PROFORMA: "proformaCreationEnabled",
+    DELIVERY_CHALLAN: "deliveryChallanCreationEnabled",
+    PURCHASE_ORDER: "purchaseOrderCreationEnabled",
+  };
+  const setting = value[key[type]];
+  return setting !== false && setting !== "false";
+}

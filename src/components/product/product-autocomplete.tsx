@@ -11,6 +11,9 @@ export type WorkspaceProduct = {
   hsnCode: string | null;
   unit: string;
   gstRate: string | number;
+  purchaseGstRate: string | number;
+  salesGstRate: string | number;
+  category?: string | null;
   purchaseRate: string | number;
   sellingRate: string | number;
   stock: string | number;
@@ -40,6 +43,7 @@ export function ProductAutocomplete({
   const [products, setProducts] = useState<WorkspaceProduct[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
   const inputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -49,14 +53,17 @@ export function ProductAutocomplete({
     setLoading(true);
     fetch("/api/products?activeOnly=true")
       .then(async (response) => {
-        if (!response.ok) throw new Error("Unable to load products");
         const json = await response.json();
+        if (!response.ok) throw new Error(json.error || "Unable to load products");
         if (!cancelled) {
           setProducts((json.data || []).filter((product: WorkspaceProduct) => product.status === "active"));
         }
       })
-      .catch(() => {
-        if (!cancelled) setProducts([]);
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setProducts([]);
+          setLoadError(error instanceof Error ? error.message : "Unable to load products");
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -172,7 +179,7 @@ export function ProductAutocomplete({
             </div>
           ) : (
             <p className="px-3 py-3 text-xs text-muted-foreground">
-              {loading ? "Loading products…" : "No active products found. You can keep entering a manual description."}
+              {loading ? "Loading products…" : loadError || "No active products found. You can keep entering a manual description."}
             </p>
           )}
         </div>,

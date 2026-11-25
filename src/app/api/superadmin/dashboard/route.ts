@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
       prisma.user.count({ where: { ...subordinateScope, role: { in: ["user", "USER"] }, status: "active" } }),
       prisma.company.count({ where: scope }),
       prisma.invoice.count({ where: { ...scope, documentType: "TAX_INVOICE" } }),
-      prisma.invoice.count({ where: { ...scope, documentType: "PROFORMA_INVOICE" } }),
+      prisma.invoice.count({ where: { ...scope, documentType: "PROFORMA" } }),
       prisma.purchase.count({ where: scope }),
       prisma.toCompany.count({ where: scope }),
       prisma.referral.count({ where: scope }),
@@ -64,7 +64,14 @@ export async function GET(request: NextRequest) {
         select: {
           id: true, firstName: true, lastName: true, username: true,
           email: true, status: true, createdAt: true, sidebarAccess: true,
-          _count: { select: { users: true, companies: true, invoices: true, purchases: true } },
+          _count: {
+            select: {
+              users: true,
+              companies: true,
+              invoices: { where: { documentType: "TAX_INVOICE" } },
+              purchases: true,
+            },
+          },
         },
       }),
       Promise.all(days.map(async ({ date, next }) => {

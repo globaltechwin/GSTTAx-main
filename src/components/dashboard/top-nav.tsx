@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { useSidebarStore } from "@/stores/sidebar";
 import { cn } from "@/lib/utils";
-import { Search, Bell, LogOut, ChevronDown, Menu, X } from "lucide-react";
+import { Search, Bell, LogOut, ChevronDown, Menu, X, UserRound } from "lucide-react";
 import { useSession } from "@/components/auth/session-provider";
 
 export function TopNav() {
@@ -103,6 +104,14 @@ export function TopNav() {
                   </div>
                 </div>
                 <div className="py-1.5">
+                  <Link
+                    href={user?.role === "SUPERADMIN" ? "/superadmin/profile" : "/dashboard/profile"}
+                    onClick={() => setMenuOpen(false)}
+                    className="text-muted-foreground hover:bg-muted/50 hover:text-foreground flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors"
+                  >
+                    <UserRound className="size-4" />
+                    My Profile
+                  </Link>
                   <button
                     onClick={async () => {
                       setLogoutError(null);

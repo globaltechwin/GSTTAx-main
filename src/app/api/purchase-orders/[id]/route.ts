@@ -23,6 +23,9 @@ export async function PATCH(request: NextRequest, { params }: Context) {
   const body = await request.json();
   if (typeof body.status === "string") {
     const nextStatus = body.status.toUpperCase();
+    if (access.user.role === "USER" && nextStatus === "APPROVED") {
+      return NextResponse.json({ error: "Only Admins can approve Purchase Orders" }, { status: 403 });
+    }
     if (!["DRAFT", "APPROVED", "RECEIVED", "CLOSED", "CANCELLED"].includes(nextStatus)) return NextResponse.json({ error: "Invalid status" }, { status: 400 });
     if (nextStatus === "RECEIVED") {
       if (row.status === "RECEIVED") return NextResponse.json({ error: "This purchase order has already been received. Stock was not changed again." }, { status: 409 });
@@ -72,7 +75,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
     if (!vendor) return NextResponse.json({ error: "Select a valid vendor from your workspace" }, { status: 400 });
     const companyId = Number(body.companyId);
     const company = Number.isInteger(companyId) && companyId > 0
-      ? await prisma.company.findFirst({ where: { id: companyId, ...workspaceWhere(access.user) }, select: { id: true, state: true } })
+      ? await prisma.company.findFirst({ where: { id: companyId, ...workspaceWhere(access.user) }, select: { id: true, state: true, logoUrl: true, signatureUrl: true, signatureWidth: true, signatureHeight: true, bankName: true, bankHolderName: true, bankAccountNumber: true, bankIfscCode: true, bankBranchName: true } })
       : null;
     if (!company) return NextResponse.json({ error: "Select a valid company from your workspace" }, { status: 400 });
     const rawItems = Array.isArray(body.items) ? body.items : [];
@@ -85,6 +88,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
       return { ...item, productId: product.id, itemType: "GOODS" };
     }));
     const totals = calculatePurchaseOrder(linkedItems, company.state, vendor.state, body.cessAmount);
+    const companyChanged = company.id !== row.companyId;
     const productIds = [...new Set(totals.items.map((item) => item.productId).filter((id): id is number => id !== null))];
     if (productIds.length) {
       const owned = await prisma.product.count({ where: { id: { in: productIds }, adminId: access.user.workspaceId } });
@@ -100,6 +104,17 @@ export async function PATCH(request: NextRequest, { params }: Context) {
           orderDate: new Date(body.orderDate), quoteNo: body.quoteNo || null,
           quoteDate: body.quoteDate ? new Date(body.quoteDate) : null, currency: body.currency || vendor.currency,
           shippingAddress: body.shippingAddress || null, senderDetails: body.senderDetails || null, companyId: company.id,
+          ...(companyChanged ? {
+            logoUrl: company.logoUrl ?? null,
+            signatureUrl: company.signatureUrl ?? null,
+            signatureWidth: company.signatureWidth ?? null,
+            signatureHeight: company.signatureHeight ?? null,
+            bankName: company.bankName ?? null,
+            bankHolderName: company.bankHolderName ?? null,
+            bankAccountNumber: company.bankAccountNumber ?? null,
+            bankIfscCode: company.bankIfscCode ?? null,
+            bankBranchName: company.bankBranchName ?? null,
+          } : {}),
           subtotal: totals.subtotal, discountAmount: totals.discountAmount, igstAmount: totals.igstAmount,
           cgstAmount: totals.cgstAmount, sgstAmount: totals.sgstAmount, cessAmount: totals.cessAmount,
           grandTotal: totals.grandTotal, items: { create: totals.items },

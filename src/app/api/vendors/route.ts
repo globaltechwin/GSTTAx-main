@@ -32,6 +32,17 @@ export async function POST(request: NextRequest) {
     if (!String(b.name || "").trim()) return NextResponse.json({ error: "Vendor name is required" }, { status: 400 });
     const gstin = String(b.gstin || "").trim().toUpperCase() || null;
     if (gstin && !/^[0-9A-Z]{15}$/.test(gstin)) return NextResponse.json({ error: "Enter a valid 15-character GSTIN" }, { status: 400 });
+    let productIds: number[] = [];
+    if (b.productIds !== undefined) {
+      if (!Array.isArray(b.productIds) || b.productIds.some((id: unknown) => typeof id !== "number" || !Number.isSafeInteger(id) || id < 1)) {
+        return NextResponse.json({ error: "Selected products are invalid" }, { status: 400 });
+      }
+      productIds = [...new Set<number>(b.productIds)];
+    }
+    if (productIds.length) {
+      const ownedCount = await prisma.product.count({ where: { id: { in: productIds }, adminId: access.user.workspaceId } });
+      if (ownedCount !== productIds.length) return NextResponse.json({ error: "One or more selected products do not belong to this workspace" }, { status: 400 });
+    }
     const vendor = await prisma.vendor.create({ data: {
       adminId: access.user.workspaceId!, name: String(b.name).trim(), industry: b.industry || null, email: b.email || null,
       website: b.website || null, landline: b.landline || null, mobile: b.mobile || null, addressLine1: b.addressLine1 || null,
@@ -39,6 +50,7 @@ export async function POST(request: NextRequest) {
       currency: b.currency || "INR", country: b.country || "India", state: b.state || null, pinCode: b.pinCode || null,
       tcsEnabled: Boolean(b.tcsEnabled), tcsRate: Number(b.tcsRate || 0), openingDate: b.openingDate ? new Date(b.openingDate) : null,
       openingType: b.openingType === "DEBIT" ? "DEBIT" : "CREDIT", openingAmount: Number(b.openingAmount || 0), portalEnabled: Boolean(b.portalEnabled),
+      productIds: JSON.stringify(productIds),
     } });
     return NextResponse.json(vendor, { status: 201 });
   } catch (error) { const msg = error instanceof Error ? error.message : "Unable to create vendor"; return NextResponse.json({ error: msg.includes("Unique constraint") ? "A vendor with this GSTIN already exists" : msg }, { status: 400 }); }

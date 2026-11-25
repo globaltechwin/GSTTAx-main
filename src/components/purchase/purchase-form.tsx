@@ -7,7 +7,7 @@ import { ProductAutocomplete, type WorkspaceProduct } from "@/components/product
 import type { PurchaseFormData } from "@/lib/validations";
 import { Plus, Trash2 } from "lucide-react";
 
-interface CompanyOption { id: number; name: string; gstNo?: string | null; panNo?: string | null; phone?: string | null; email?: string | null; address?: string | null; state?: string | null; status?: string; }
+interface CompanyOption { id: number; name: string; gstNo?: string | null; panNo?: string | null; phone?: string | null; email?: string | null; address?: string | null; state?: string | null; status?: string; logoUrl?: string | null; signatureUrl?: string | null; signatureWidth?: number | null; signatureHeight?: number | null; }
 interface VendorOption { id: number; name: string; gstin?: string | null; state?: string | null; mobile?: string | null; }
 type PurchaseLine = { productId: number | null; description: string; hsn: string; quantity: string; unit: string; unitPrice: string; gstRate: string };
 const blankLine = (): PurchaseLine => ({ productId: null, description: "", hsn: "", quantity: "1", unit: "Nos", unitPrice: "0", gstRate: "0" });
@@ -27,7 +27,9 @@ interface PurchaseFormProps {
 export function PurchaseForm({ purchase, onSubmit, onCancel, isLoading }: PurchaseFormProps) {
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   const [vendors, setVendors] = useState<VendorOption[]>([]);
+  const [lookupError, setLookupError] = useState("");
   const [companyId, setCompanyId] = useState(purchase?.companyId ? String(purchase.companyId) : "");
+  const selectedCompany = companies.find(company => company.id === Number(companyId));
   const [partyName, setPartyName] = useState(purchase?.partyName || "");
   const [gstNo, setGstNo] = useState(purchase?.gstNo || "");
   const [invoiceNo, setInvoiceNo] = useState(purchase?.invoiceNo || "");
@@ -37,8 +39,29 @@ export function PurchaseForm({ purchase, onSubmit, onCancel, isLoading }: Purcha
   const [items, setItems] = useState<PurchaseLine[]>(purchase?.items?.length ? purchase.items.map(item => ({ productId: item.productId ?? null, description: item.description, hsn: item.hsn || "", quantity: String(item.quantity), unit: item.unit || "Nos", unitPrice: String(item.unitPrice), gstRate: String(item.gstRate) })) : purchase ? [{ productId: null, description: "Purchase of goods / services", hsn: "", quantity: "1", unit: "Nos", unitPrice: String(purchase.taxableValue || 0), gstRate: String(purchase.rate || 0) }] : [blankLine()]);
 
   useEffect(() => {
-    fetch("/api/companies?page=1&pageSize=200").then(r => r.ok ? r.json() : null).then(json => setCompanies((json?.data || []).filter((c: CompanyOption) => c.status === "active"))).catch(() => {});
-    fetch("/api/vendors?status=all&page=1&pageSize=100").then(r => r.ok ? r.json() : null).then(json => setVendors(json?.data || [])).catch(() => {});
+    let cancelled = false;
+    Promise.all([
+      fetch("/api/companies?page=1&pageSize=200"),
+      fetch("/api/vendors?status=all&page=1&pageSize=100"),
+    ])
+      .then(async ([companyResponse, vendorResponse]) => {
+        const [companyResult, vendorResult] = await Promise.all([
+          companyResponse.json(),
+          vendorResponse.json(),
+        ]);
+        if (!companyResponse.ok) throw new Error(companyResult.error || "Unable to load companies");
+        if (!vendorResponse.ok) throw new Error(vendorResult.error || "Unable to load vendors");
+        if (cancelled) return;
+        setCompanies((companyResult.data || []).filter((company: CompanyOption) => company.status === "active"));
+        setVendors(vendorResult.data || []);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        setCompanies([]);
+        setVendors([]);
+        setLookupError(error instanceof Error ? error.message : "Unable to load purchase options");
+      });
+    return () => { cancelled = true; };
   }, []);
   const lineTotals = useMemo(() => items.map(item => {
     const taxableValue = Math.max(0, Number(item.quantity) || 0) * Math.max(0, Number(item.unitPrice) || 0);
@@ -47,7 +70,7 @@ export function PurchaseForm({ purchase, onSubmit, onCancel, isLoading }: Purcha
   }), [items, interState]);
   const totals = useMemo(() => lineTotals.reduce((acc, line) => ({ taxableValue: acc.taxableValue + line.taxableValue, igst: acc.igst + line.igst, cgst: acc.cgst + line.cgst, sgst: acc.sgst + line.sgst, totalAmount: acc.totalAmount + line.totalAmount }), { taxableValue: 0, igst: 0, cgst: 0, sgst: 0, totalAmount: 0 }), [lineTotals]);
   const updateLine = (index: number, patch: Partial<PurchaseLine>) => setItems(old => old.map((line, i) => i === index ? { ...line, ...patch } : line));
-  const selectProduct = (index: number, product: WorkspaceProduct) => updateLine(index, { productId: product.id, description: product.name, hsn: product.hsnCode || "", unit: product.unit || "Nos", unitPrice: String(product.purchaseRate ?? 0), gstRate: String(product.gstRate ?? 0) });
+  const selectProduct = (index: number, product: WorkspaceProduct) => updateLine(index, { productId: product.id, description: product.name, hsn: product.hsnCode || "", unit: product.unit || "Nos", unitPrice: String(product.purchaseRate ?? 0), gstRate: String(product.purchaseGstRate ?? product.gstRate ?? 0) });
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     const taxableValue = Number(totals.taxableValue.toFixed(2));
@@ -57,6 +80,7 @@ export function PurchaseForm({ purchase, onSubmit, onCancel, isLoading }: Purcha
   };
 
   return <form onSubmit={submit} className="space-y-6">
+    {lookupError && <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">{lookupError}</p>}
     <section className="grid gap-4 rounded-xl border p-4 md:grid-cols-2">
       <div className="space-y-2"><Label>Company Name</Label><select value={companyId} onChange={e => { const id = e.target.value; setCompanyId(id); const company = companies.find(c => c.id === Number(id)); if (company) { setGstNo(company.gstNo || ""); setState(company.state || ""); } }} className="bg-background border-border h-10 w-full rounded-lg border px-3 text-sm"><option value="">Select company</option>{companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
       <div className="space-y-2"><Label>Vendor Name *</Label><Input required maxLength={100} list="purchase-vendor-options" autoComplete="off" placeholder="Search or enter vendor name" value={partyName} onChange={e => { const value = e.target.value; setPartyName(value); const vendor = vendors.find(item => item.name.toLowerCase() === value.trim().toLowerCase()); if (vendor) { setGstNo(vendor.gstin || ""); setState(vendor.state || ""); } }} /><datalist id="purchase-vendor-options">{vendors.map(vendor => <option key={vendor.id} value={vendor.name}>{[vendor.gstin, vendor.state].filter(Boolean).join(" · ")}</option>)}</datalist><p className="text-muted-foreground text-xs">Select an existing vendor or enter a new vendor name.</p></div>
@@ -65,6 +89,10 @@ export function PurchaseForm({ purchase, onSubmit, onCancel, isLoading }: Purcha
       <div className="space-y-2"><Label>GSTIN</Label><Input value={gstNo} onChange={e => setGstNo(e.target.value)} /></div>
       <div className="space-y-2"><Label>State</Label><Input value={state} onChange={e => setState(e.target.value)} /></div>
     </section>
+    {selectedCompany && <section className="flex flex-wrap items-center gap-4 rounded-xl border p-4" aria-label="Selected company logo and signature">
+      {selectedCompany.logoUrl ? <img src={selectedCompany.logoUrl} alt={`${selectedCompany.name} logo`} className="max-h-16 max-w-32 object-contain" /> : <p className="text-muted-foreground text-xs">No company logo</p>}
+      {selectedCompany.signatureUrl ? <img src={selectedCompany.signatureUrl} alt={`${selectedCompany.name} authorised signature`} style={{ width: `${Math.max(60, Math.min(320, selectedCompany.signatureWidth || 160))}px`, height: `${Math.max(25, Math.min(140, selectedCompany.signatureHeight || 60))}px`, objectFit: "contain" }} /> : <p className="text-muted-foreground text-xs">No digital signature</p>}
+    </section>}
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">Purchased Products</h3><p className="text-muted-foreground text-xs">Select products by Product ID, name or SKU. Product details and purchase rates fill automatically.</p></div><button type="button" onClick={() => setItems(old => [...old, blankLine()])} className="text-primary inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm font-medium"><Plus className="size-4"/> Add product</button></div>
       <div className="flex items-center gap-2"><input id="purchase-interstate" type="checkbox" checked={interState} onChange={e => setInterState(e.target.checked)} className="size-4"/><Label htmlFor="purchase-interstate">Inter-state purchase (IGST)</Label></div>

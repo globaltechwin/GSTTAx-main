@@ -19,6 +19,7 @@ import { canPerform } from "@/lib/permissions";
 import {
   ShoppingCart,
   Plus,
+  Eye,
   Pencil,
   Trash2,
   ArrowUpDown,
@@ -43,7 +44,8 @@ type DialogMode =
   | null
   | { type: "add" }
   | { type: "edit"; purchase: Purchase }
-  | { type: "delete"; purchase: Purchase };
+  | { type: "delete"; purchase: Purchase }
+  | { type: "view"; purchase: Purchase };
 
 export function PurchasesClient() {
   const pathname = usePathname();
@@ -103,6 +105,19 @@ export function PurchasesClient() {
       return () => document.removeEventListener("click", handleClick);
     }
   }, [openMenuId]);
+
+  const handleView = async (purchase: Purchase) => {
+    setLoadError(null);
+    try {
+      const res = await fetch(`/api/purchases/${purchase.id}`, { cache: "no-store" });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || "Unable to load purchased invoice details");
+      const detail: Purchase = payload;
+      setDialog({ type: "view", purchase: detail });
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Unable to load purchased invoice details");
+    }
+  };
 
   const handleAdd = async (formData: PurchaseFormData) => {
     setActionLoading(true);
@@ -206,15 +221,36 @@ export function PurchasesClient() {
     const company = purchase.company;
     const safe = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch] || ch));
     const money = (value: unknown) => Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const width = Math.max(60, Math.min(320, Number(company?.signatureWidth || 160)));
-    const height = Math.max(25, Math.min(140, Number(company?.signatureHeight || 60)));
+    const width = Math.max(60, Math.min(320, Number(purchase.signatureWidth || 160)));
+    const height = Math.max(25, Math.min(140, Number(purchase.signatureHeight || 60)));
     const html = `<!doctype html><html><head><title>Purchased Invoices ${safe(purchase.invoiceNo)}</title><style>
-      *{box-sizing:border-box}body{font:13px Arial,sans-serif;color:#222;margin:0;padding:28px}.top{display:flex;gap:18px;align-items:center;border-bottom:2px solid #333;padding-bottom:16px}.logo{max-width:125px;max-height:85px;object-fit:contain}.brand{flex:1}.brand h1{font-size:20px;margin:0 0 7px}.muted{color:#555;line-height:1.55}.title{text-align:center;margin:24px 0;font-size:20px;letter-spacing:1px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;border:1px solid #bbb;padding:14px}.label{color:#666;font-size:11px;text-transform:uppercase;margin-bottom:4px}.value{font-weight:600}table{width:100%;border-collapse:collapse;margin-top:20px}th,td{border:1px solid #888;padding:10px;text-align:left}th{background:#f2f2f2}.num{text-align:right}.total{margin:16px 0 0 auto;width:300px}.total div{display:flex;justify-content:space-between;padding:5px 0}.grand{font-size:16px;font-weight:bold;border-top:2px solid #333;margin-top:6px;padding-top:9px!important}.sign{margin-top:65px;text-align:right;page-break-inside:avoid}.sign img{display:block;margin-left:auto;object-fit:contain;object-position:right bottom}.footer{margin-top:35px;border-top:1px solid #ccc;padding-top:8px;color:#777;font-size:10px}@media print{body{padding:12mm}}</style></head><body>
-      ${company ? `<header class="top">${company.logoUrl ? `<img class="logo" src="${safe(company.logoUrl)}" alt="Company logo">` : ""}<div class="brand"><h1>${safe(company.name)}</h1><div class="muted">${company.address ? `${safe(company.address)}<br>` : ""}${company.state ? `State: ${safe(company.state)}${company.stateCode ? ` Code: ${safe(company.stateCode)}` : ""}<br>` : ""}${company.gstNo ? `GSTIN: ${safe(company.gstNo)}<br>` : ""}${company.panNo ? `PAN: ${safe(company.panNo)}<br>` : ""}${company.phone ? `Phone: ${safe(company.phone)} ` : ""}${company.email ? `Email: ${safe(company.email)}` : ""}</div></div></header>` : ""}
+      *{box-sizing:border-box}
+      @page{size:A4 portrait;margin:10mm}
+      body{font:13px Arial,sans-serif;color:#222;margin:0;padding:0}
+      .top{display:flex;gap:14px;align-items:center;border-bottom:2px solid #333;padding-bottom:10px}
+      .logo{max-width:125px;max-height:85px;object-fit:contain}
+      .brand{flex:1}.brand h1{font-size:20px;margin:0 0 7px}
+      .muted{color:#555;line-height:1.55}
+      .title{text-align:center;margin:12px 0;font-size:20px;letter-spacing:1px}
+      .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;border:1px solid #bbb;padding:10px}
+      .label{color:#666;font-size:11px;text-transform:uppercase;margin-bottom:4px}
+      .value{font-weight:600}
+      table{width:100%;border-collapse:collapse;margin-top:12px;table-layout:fixed}
+      th,td{border:1px solid #888;padding:10px;text-align:left;overflow-wrap:anywhere}
+      th{background:#f2f2f2}.num{text-align:right}
+      .total{margin:12px 0 0 auto;width:300px;max-width:100%}
+      .total div{display:flex;justify-content:space-between;padding:4px 0}
+      .grand{font-size:16px;font-weight:bold;border-top:2px solid #333;margin-top:6px;padding-top:8px!important}
+      .sign{margin-top:20px;text-align:right;break-inside:avoid;page-break-inside:avoid}
+      .sign img{display:block;margin-left:auto;object-fit:contain;object-position:right bottom}
+      .footer{margin-top:10px;border-top:1px solid #ccc;padding-top:8px;color:#777;font-size:10px}
+      thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
+      </style></head><body>
+      ${company ? `<header class="top">${purchase.logoUrl ? `<img class="logo" src="${safe(purchase.logoUrl)}" alt="Company logo">` : ""}<div class="brand"><h1>${safe(company.name)}</h1><div class="muted">${company.address ? `${safe(company.address)}<br>` : ""}${company.state ? `State: ${safe(company.state)}${company.stateCode ? ` Code: ${safe(company.stateCode)}` : ""}<br>` : ""}${company.gstNo ? `GSTIN: ${safe(company.gstNo)}<br>` : ""}${company.panNo ? `PAN: ${safe(company.panNo)}<br>` : ""}${company.phone ? `Phone: ${safe(company.phone)} ` : ""}${company.email ? `Email: ${safe(company.email)}` : ""}</div></div></header>` : ""}
       <h2 class="title">Purchased Invoices</h2><section class="grid"><div><div class="label">Vendor Name</div><div class="value">${safe(purchase.partyName)}</div><div class="muted">${purchase.gstNo ? `GSTIN: ${safe(purchase.gstNo)}` : ""}<br>${purchase.state ? `State: ${safe(purchase.state)}` : ""}</div></div><div><div class="label">Invoice Details</div><div class="value">Invoice No: ${safe(purchase.invoiceNo)}</div><div class="muted">Date: ${safe(new Date(purchase.invoiceDate).toLocaleDateString("en-IN"))}</div></div></section>
       <table><thead><tr><th>Product / Description</th><th>HSN</th><th class="num">Qty</th><th>Unit</th><th class="num">Rate</th><th class="num">GST %</th><th class="num">Taxable Value (₹)</th><th class="num">IGST (₹)</th><th class="num">CGST (₹)</th><th class="num">SGST (₹)</th><th class="num">Total (₹)</th></tr></thead><tbody>${(purchase.items?.length ? purchase.items : [{description:"Purchase of goods / services",hsn:"",quantity:1,unit:"—",unitPrice:purchase.taxableValue,gstRate:purchase.rate,taxableValue:purchase.taxableValue,igst:purchase.igst,cgst:purchase.cgst,sgst:purchase.sgst,totalAmount:purchase.totalAmount}]).map(item=>`<tr><td>${safe(item.description)}</td><td>${safe(item.hsn||"")}</td><td class="num">${safe(item.quantity)}</td><td>${safe(item.unit)}</td><td class="num">${money(item.unitPrice)}</td><td class="num">${money(item.gstRate)}%</td><td class="num">${money(item.taxableValue)}</td><td class="num">${money(item.igst)}</td><td class="num">${money(item.cgst)}</td><td class="num">${money(item.sgst)}</td><td class="num">${money(item.totalAmount)}</td></tr>`).join("")}</tbody></table>
       <div class="total"><div><span>Taxable Value</span><b>₹ ${money(purchase.taxableValue)}</b></div><div><span>IGST</span><b>₹ ${money(purchase.igst)}</b></div><div><span>CGST</span><b>₹ ${money(purchase.cgst)}</b></div><div><span>SGST</span><b>₹ ${money(purchase.sgst)}</b></div><div class="grand"><span>Total Invoice Value</span><span>₹ ${money(purchase.totalAmount)}</span></div></div>
-      <div class="sign">${company?.signatureUrl ? `<img src="${safe(company.signatureUrl)}" style="width:${width}px;height:${height}px" alt="Authorised signatory signature">` : ""}<b>Authorised Signatory</b></div><div class="footer">This document is generated from the Purchased Invoices records.</div>
+      <div class="sign">${purchase.signatureUrl ? `<img src="${safe(purchase.signatureUrl)}" style="width:${width}px;height:${height}px" alt="Authorised signatory signature">` : ""}<b>Authorised Signatory</b></div><div class="footer">This document is generated from the Purchased Invoices records.</div>
       </body></html>`;
     const win = window.open("", "_blank");
     if (!win) { window.alert("Please allow pop-ups to print the Purchased Invoices."); return; }
@@ -249,7 +285,13 @@ export function PurchasesClient() {
             <ShoppingCart className="text-primary size-4" />
           </div>
           <div className="min-w-0">
-            <p className="text-foreground truncate font-semibold">{info.row.original.partyName}</p>
+            <button
+              type="button"
+              onClick={() => void handleView(info.row.original)}
+              className="text-primary max-w-full truncate text-left font-semibold hover:underline"
+            >
+              {info.row.original.partyName}
+            </button>
             <WorkspaceOwner workspace={info.row.original.workspace} />
           </div>
         </div>
@@ -358,26 +400,42 @@ export function PurchasesClient() {
       id: "actions",
       header: "Option",
       cell: (info) => {
-        if (user.role !== "ADMIN" && !canPerform(user.actionPermissions, "purchases", "update") && !canPerform(user.actionPermissions, "purchases", "delete")) return null;
         const purchase = info.row.original;
+        const canManage =
+          user.role === "ADMIN" ||
+          canPerform(user.actionPermissions, "purchases", "update") ||
+          canPerform(user.actionPermissions, "purchases", "delete");
         return (
-          <div className="relative">
+          <div className="flex items-center gap-1">
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                if (openMenuId === purchase.id) {
-                  setOpenMenuId(null);
-                } else {
-                  const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                  setMenuPos({ top: rect.bottom + 4, right: window.innerWidth - rect.right });
-                  setOpenMenuId(purchase.id);
-                }
-              }}
+              type="button"
+              onClick={() => void handleView(purchase)}
               className="text-muted-foreground hover:bg-muted/80 hover:text-foreground inline-flex size-8 items-center justify-center rounded-lg transition-colors"
-              title="More actions"
+              title="View Details"
+              aria-label={`View purchased invoice ${purchase.invoiceNo}`}
             >
-              <MoreHorizontal className="size-4" />
+              <Eye className="size-4" />
             </button>
+            {canManage && (
+              <div className="relative">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (openMenuId === purchase.id) {
+                      setOpenMenuId(null);
+                    } else {
+                      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                      setMenuPos({ top: rect.bottom + 4, right: window.innerWidth - rect.right });
+                      setOpenMenuId(purchase.id);
+                    }
+                  }}
+                  className="text-muted-foreground hover:bg-muted/80 hover:text-foreground inline-flex size-8 items-center justify-center rounded-lg transition-colors"
+                  title="More actions"
+                >
+                  <MoreHorizontal className="size-4" />
+                </button>
+              </div>
+            )}
           </div>
         );
       },
@@ -750,7 +808,7 @@ export function PurchasesClient() {
             className="absolute inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => !actionLoading && setDialog(null)}
           />
-          <div className="border-border/60 bg-card relative mx-4 w-full max-w-2xl rounded-2xl border p-6 shadow-2xl">
+          <div className={cn("border-border/60 bg-card relative mx-4 w-full rounded-2xl border p-6 shadow-2xl", dialog.type === "view" ? "max-w-4xl" : "max-w-2xl")}>
             <div className="mb-5 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div
@@ -758,16 +816,19 @@ export function PurchasesClient() {
                     "flex size-9 items-center justify-center rounded-xl",
                     dialog.type === "add" && "bg-primary/10",
                     dialog.type === "edit" && "bg-blue-500/10",
+                    dialog.type === "view" && "bg-primary/10",
                     dialog.type === "delete" && "bg-red-500/10"
                   )}
                 >
                   {dialog.type === "add" && <Plus className="text-primary size-4.5" />}
                   {dialog.type === "edit" && <Pencil className="size-4.5 text-blue-600" />}
+                  {dialog.type === "view" && <Eye className="text-primary size-4.5" />}
                   {dialog.type === "delete" && <Trash2 className="size-4.5 text-red-600" />}
                 </div>
                 <h2 className="text-foreground text-lg font-semibold">
                   {dialog.type === "add" && "Add Purchased Invoices"}
                   {dialog.type === "edit" && "Edit Purchase"}
+                  {dialog.type === "view" && "Purchased Invoice Details"}
                   {dialog.type === "delete" && "Delete Purchase"}
                 </h2>
               </div>
@@ -795,6 +856,65 @@ export function PurchasesClient() {
                 onCancel={() => setDialog(null)}
                 isLoading={actionLoading}
               />
+            )}
+            {dialog.type === "view" && (
+              <div className="space-y-5">
+                <dl className="grid gap-4 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <Detail label="Vendor Name" value={dialog.purchase.partyName} />
+                  <Detail label="Vendor GST No" value={dialog.purchase.gstNo} />
+                  <Detail label="Invoice No" value={dialog.purchase.invoiceNo} />
+                  <Detail label="Invoice Date" value={new Date(dialog.purchase.invoiceDate).toLocaleDateString("en-IN")} />
+                  <Detail label="State" value={dialog.purchase.state} />
+                  <Detail label="GST Rate" value={`${dialog.purchase.rate}%`} />
+                  <Detail label="Taxable Value" value={formatPurchaseAmount(dialog.purchase.taxableValue)} />
+                  <Detail label="IGST" value={formatPurchaseAmount(dialog.purchase.igst)} />
+                  <Detail label="CGST" value={formatPurchaseAmount(dialog.purchase.cgst)} />
+                  <Detail label="SGST" value={formatPurchaseAmount(dialog.purchase.sgst)} />
+                  <Detail label="Total Invoice Value" value={formatPurchaseAmount(dialog.purchase.totalAmount)} />
+                </dl>
+                <section className="space-y-3">
+                  <h3 className="font-semibold">Item Details</h3>
+                  {dialog.purchase.items?.length ? (
+                    <div className="overflow-x-auto rounded-xl border">
+                      <table className="w-full min-w-[720px] text-sm">
+                        <thead className="bg-muted/40">
+                          <tr>
+                            {["Description", "HSN", "Quantity", "Unit", "Unit Price", "GST Rate", "Taxable Value", "Total"].map((heading) => (
+                              <th key={heading} className="px-3 py-2 text-left font-medium">{heading}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {dialog.purchase.items.map((item) => (
+                            <tr key={item.id} className="border-t">
+                              <td className="px-3 py-2">{item.description}</td>
+                              <td className="px-3 py-2">{item.hsn || "—"}</td>
+                              <td className="px-3 py-2">{item.quantity}</td>
+                              <td className="px-3 py-2">{item.unit}</td>
+                              <td className="px-3 py-2">{formatPurchaseAmount(item.unitPrice)}</td>
+                              <td className="px-3 py-2">{item.gstRate}%</td>
+                              <td className="px-3 py-2">{formatPurchaseAmount(item.taxableValue)}</td>
+                              <td className="px-3 py-2">{formatPurchaseAmount(item.totalAmount)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground rounded-xl border p-4 text-sm">
+                      No item-level details are available for this invoice.
+                    </p>
+                  )}
+                </section>
+                <div className="border-border/60 flex justify-end border-t pt-4">
+                  <button
+                    onClick={() => setDialog(null)}
+                    className="border-border/60 text-muted-foreground hover:bg-muted/50 inline-flex items-center gap-1.5 rounded-lg border px-4 py-2 text-sm font-medium"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
             )}
             {dialog.type === "delete" && (
               <div className="space-y-5">
@@ -833,4 +953,20 @@ export function PurchasesClient() {
       )}
     </div>
   );
+}
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="space-y-1">
+      <dt className="text-muted-foreground text-xs">{label}</dt>
+      <dd className="text-foreground text-sm font-medium">{value || "—"}</dd>
+    </div>
+  );
+}
+
+function formatPurchaseAmount(value: number | string) {
+  return `₹${Number(value).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }

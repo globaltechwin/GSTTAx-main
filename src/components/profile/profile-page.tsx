@@ -20,6 +20,26 @@ type ProfileData = {
   workspace: string;
   modules: string[];
   profileImage: string | null;
+  company: {
+    id: number;
+    name: string;
+    address: string | null;
+    gstNo: string | null;
+    panNo: string | null;
+    state: string | null;
+    stateCode: string | null;
+    phone: string | null;
+    email: string | null;
+    logoUrl: string | null;
+    bankName: string | null;
+    bankHolderName: string | null;
+    bankAccountNumber: string | null;
+    bankIfscCode: string | null;
+    bankBranchName: string | null;
+    signatureUrl: string | null;
+    signatureWidth: number;
+    signatureHeight: number;
+  } | null;
 };
 
 const moduleLabels: Record<string, string> = {
@@ -35,10 +55,17 @@ export function ProfilePage() {
   const { user, refresh } = useSession();
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [form, setForm] = useState({ firstName: "", lastName: "", email: "", phone: "" });
+  const [companyForm, setCompanyForm] = useState({
+    name: "", address: "", gstNo: "", panNo: "", state: "", stateCode: "",
+    phone: "", email: "", logoUrl: "", bankName: "", bankHolderName: "",
+    bankAccountNumber: "", bankIfscCode: "", bankBranchName: "",
+    signatureUrl: "", signatureWidth: 160, signatureHeight: 60,
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [companyImageError, setCompanyImageError] = useState("");
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: "",
     newPassword: "",
@@ -66,6 +93,27 @@ export function ProfilePage() {
         email: data.email || "",
         phone: data.phone || ""
       });
+      if (data.company) {
+        setCompanyForm({
+          name: data.company.name || "",
+          address: data.company.address || "",
+          gstNo: data.company.gstNo || "",
+          panNo: data.company.panNo || "",
+          state: data.company.state || "",
+          stateCode: data.company.stateCode || "",
+          phone: data.company.phone || "",
+          email: data.company.email || "",
+          logoUrl: data.company.logoUrl || "",
+          bankName: data.company.bankName || "",
+          bankHolderName: data.company.bankHolderName || "",
+          bankAccountNumber: data.company.bankAccountNumber || "",
+          bankIfscCode: data.company.bankIfscCode || "",
+          bankBranchName: data.company.bankBranchName || "",
+          signatureUrl: data.company.signatureUrl || "",
+          signatureWidth: data.company.signatureWidth || 160,
+          signatureHeight: data.company.signatureHeight || 60,
+        });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load profile");
     } finally {
@@ -91,7 +139,7 @@ export function ProfilePage() {
       const response = await fetch("/api/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form)
+        body: JSON.stringify(profile?.role === "ADMIN" ? { ...form, company: companyForm } : form)
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to save profile");
@@ -157,6 +205,35 @@ export function ProfilePage() {
       setPhotoError(err instanceof Error ? err.message : "Unable to remove photo");
     } finally {
       setPhotoBusy(false);
+    }
+
+  }
+
+  async function readImageFile(file: File): Promise<string> {
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Unable to read image"));
+      reader.onerror = () => reject(new Error("Unable to read image"));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function selectCompanyImage(file: File | undefined, field: "logoUrl" | "signatureUrl") {
+    if (!file) return;
+    setCompanyImageError("");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setCompanyImageError("Choose a JPG, PNG or WebP image.");
+      return;
+    }
+    if (file.size > 700 * 1024) {
+      setCompanyImageError("Company images must be smaller than 700 KB.");
+      return;
+    }
+    try {
+      const imageDataUrl = await readImageFile(file);
+      setCompanyForm((current) => ({ ...current, [field]: imageDataUrl }));
+    } catch (imageError) {
+      setCompanyImageError(imageError instanceof Error ? imageError.message : "Unable to read image.");
     }
   }
 
@@ -245,13 +322,47 @@ export function ProfilePage() {
                   <span className="relative block"><Phone className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"/><input className={`${inputClass} pl-10`} maxLength={20} value={form.phone} onChange={e => setForm(v => ({...v, phone:e.target.value}))} placeholder="Enter mobile number"/></span>
                 </label>
               </div>
+              {profile.role === "ADMIN" && (
+                <div className="space-y-5 rounded-xl border border-border/70 p-4">
+                  <div>
+                    <h3 className="font-semibold">Company details</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">Information used by documents in this Admin workspace.</p>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="text-sm font-medium">Company name *<input className={inputClass} required maxLength={100} value={companyForm.name} onChange={e => setCompanyForm(v => ({ ...v, name: e.target.value }))} /></label>
+                    <label className="text-sm font-medium">GST number<input className={inputClass} maxLength={50} value={companyForm.gstNo} onChange={e => setCompanyForm(v => ({ ...v, gstNo: e.target.value }))} /></label>
+                    <label className="text-sm font-medium">PAN number<input className={inputClass} maxLength={20} value={companyForm.panNo} onChange={e => setCompanyForm(v => ({ ...v, panNo: e.target.value }))} /></label>
+                    <label className="text-sm font-medium">State<input className={inputClass} maxLength={50} value={companyForm.state} onChange={e => setCompanyForm(v => ({ ...v, state: e.target.value }))} /></label>
+                    <label className="text-sm font-medium">State code<input className={inputClass} maxLength={5} value={companyForm.stateCode} onChange={e => setCompanyForm(v => ({ ...v, stateCode: e.target.value }))} /></label>
+                    <label className="text-sm font-medium">Phone<input className={inputClass} maxLength={20} value={companyForm.phone} onChange={e => setCompanyForm(v => ({ ...v, phone: e.target.value }))} /></label>
+                    <label className="text-sm font-medium">Company email<input className={inputClass} type="email" maxLength={100} value={companyForm.email} onChange={e => setCompanyForm(v => ({ ...v, email: e.target.value }))} /></label>
+                    <label className="text-sm font-medium sm:col-span-2">Address<textarea className={`${inputClass} h-20 resize-y py-2`} maxLength={500} value={companyForm.address} onChange={e => setCompanyForm(v => ({ ...v, address: e.target.value }))} /></label>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="text-sm font-medium">Bank name<input className={inputClass} maxLength={100} value={companyForm.bankName} onChange={e => setCompanyForm(v => ({ ...v, bankName: e.target.value }))} /></label>
+                    <label className="text-sm font-medium">Account holder<input className={inputClass} maxLength={100} value={companyForm.bankHolderName} onChange={e => setCompanyForm(v => ({ ...v, bankHolderName: e.target.value }))} /></label>
+                    <label className="text-sm font-medium">Account number<input className={inputClass} maxLength={30} value={companyForm.bankAccountNumber} onChange={e => setCompanyForm(v => ({ ...v, bankAccountNumber: e.target.value }))} /></label>
+                    <label className="text-sm font-medium">IFSC code<input className={inputClass} maxLength={20} value={companyForm.bankIfscCode} onChange={e => setCompanyForm(v => ({ ...v, bankIfscCode: e.target.value }))} /></label>
+                    <label className="text-sm font-medium sm:col-span-2">Branch<input className={inputClass} maxLength={100} value={companyForm.bankBranchName} onChange={e => setCompanyForm(v => ({ ...v, bankBranchName: e.target.value }))} /></label>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="text-sm font-medium">Company logo<input type="file" accept="image/png,image/jpeg,image/webp" className={`${inputClass} pt-2`} onChange={e => { const input = e.currentTarget; const file = input.files?.[0]; input.value = ""; void selectCompanyImage(file, "logoUrl"); }} /></label>
+                    {companyForm.logoUrl && <div className="rounded-lg border border-border/70 bg-muted/20 p-3 sm:col-span-2"><p className="mb-2 text-xs font-medium text-muted-foreground">Company logo preview</p><img src={companyForm.logoUrl} alt="Company logo preview" className="max-h-28 max-w-full object-contain" /></div>}
+                    <label className="text-sm font-medium">Digital signature<input type="file" accept="image/png,image/jpeg,image/webp" className={`${inputClass} pt-2`} onChange={e => { const input = e.currentTarget; const file = input.files?.[0]; input.value = ""; void selectCompanyImage(file, "signatureUrl"); }} /></label>
+                    {companyForm.signatureUrl && <div className="rounded-lg border border-border/70 bg-muted/20 p-3 sm:col-span-2"><p className="mb-2 text-xs font-medium text-muted-foreground">Digital signature preview</p><img src={companyForm.signatureUrl} alt="Digital signature preview" style={{ width: `${companyForm.signatureWidth}px`, height: `${companyForm.signatureHeight}px` }} className="max-w-full object-contain object-left" /></div>}
+                    {companyImageError && <p role="alert" className="text-sm text-destructive sm:col-span-2">{companyImageError}</p>}
+                    <label className="text-sm font-medium">Signature width<input className={inputClass} type="number" min={60} max={320} value={companyForm.signatureWidth} onChange={e => setCompanyForm(v => ({ ...v, signatureWidth: Number(e.target.value) }))} /></label>
+                    <label className="text-sm font-medium">Signature height<input className={inputClass} type="number" min={25} max={140} value={companyForm.signatureHeight} onChange={e => setCompanyForm(v => ({ ...v, signatureHeight: Number(e.target.value) }))} /></label>
+                  </div>
+                </div>
+              )}
               <div className="grid gap-4 rounded-xl bg-muted/40 p-4 sm:grid-cols-2">
                 <div><p className="text-xs text-muted-foreground">Username</p><p className="mt-1 text-sm font-semibold">{profile.username}</p></div>
                 <div><p className="text-xs text-muted-foreground">Role</p><p className="mt-1 text-sm font-semibold">{roleLabel}</p></div>
               </div>
               <div className="flex flex-wrap gap-3 border-t border-border/70 pt-5">
                 <button disabled={saving} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90 disabled:opacity-60"><Save className="size-4"/>{saving ? "Saving..." : "Save changes"}</button>
-                <button type="button" onClick={() => setForm({firstName:profile.firstName,lastName:profile.lastName,email:profile.email || "",phone:profile.phone || ""})} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium hover:bg-muted"><RotateCcw className="size-4"/>Reset</button>
+                <button type="button" onClick={() => { setForm({firstName:profile.firstName,lastName:profile.lastName,email:profile.email || "",phone:profile.phone || ""}); if (profile.company) setCompanyForm({ name:profile.company.name,address:profile.company.address||"",gstNo:profile.company.gstNo||"",panNo:profile.company.panNo||"",state:profile.company.state||"",stateCode:profile.company.stateCode||"",phone:profile.company.phone||"",email:profile.company.email||"",logoUrl:profile.company.logoUrl||"",bankName:profile.company.bankName||"",bankHolderName:profile.company.bankHolderName||"",bankAccountNumber:profile.company.bankAccountNumber||"",bankIfscCode:profile.company.bankIfscCode||"",bankBranchName:profile.company.bankBranchName||"",signatureUrl:profile.company.signatureUrl||"",signatureWidth:profile.company.signatureWidth||160,signatureHeight:profile.company.signatureHeight||60 }); }} className="inline-flex h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium hover:bg-muted"><RotateCcw className="size-4"/>Reset</button>
               </div>
             </form>
           </section>

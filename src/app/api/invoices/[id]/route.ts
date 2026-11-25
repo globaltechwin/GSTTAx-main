@@ -172,7 +172,15 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const workspaceId = access.user.workspaceId!;
     const existing = await prisma.invoice.findFirst({
       where: { id: invoiceId, adminId: workspaceId },
-      select: { id: true, invoiceNo: true, orderId: true },
+      select: {
+        id: true,
+        invoiceNo: true,
+        orderId: true,
+        companyId: true,
+        signatureUrl: true,
+        signatureWidth: true,
+        signatureHeight: true,
+      },
     });
     if (!existing) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
     const requestedInvoiceNo = String(invoiceNo ?? "").trim();
@@ -208,6 +216,16 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       ),
     ]);
     if (refsAreOwned.some((count) => count !== 1)) {
+      return NextResponse.json({ error: "Selected company is unavailable" }, { status: 400 });
+    }
+    const companyChanged = companyRef !== existing.companyId;
+    const selectedCompany = companyChanged && companyRef
+      ? await prisma.company.findFirst({
+          where: { id: companyRef, adminId: workspaceId },
+          select: { signatureUrl: true, signatureWidth: true, signatureHeight: true },
+        })
+      : null;
+    if (companyChanged && companyRef && !selectedCompany) {
       return NextResponse.json({ error: "Selected company is unavailable" }, { status: 400 });
     }
 
@@ -293,6 +311,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         shipToStateCode: shipToStateCode || null,
         termsAndConditions: termsAndConditions || null,
         logoUrl: logoUrl || null,
+        signatureUrl: companyChanged ? selectedCompany?.signatureUrl ?? null : existing.signatureUrl,
+        signatureWidth: companyChanged ? selectedCompany?.signatureWidth ?? null : existing.signatureWidth,
+        signatureHeight: companyChanged ? selectedCompany?.signatureHeight ?? null : existing.signatureHeight,
         phone: phone || null,
         items: { create: financials.items },
       },

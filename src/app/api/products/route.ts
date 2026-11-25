@@ -33,8 +33,12 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const name = String(body.name ?? "").trim(); const sku = String(body.sku ?? "").trim();
     if (!name || !sku) return NextResponse.json({ error: "Product name and SKU are required" }, { status: 400 });
-    const gstRate = toNumber(body.gstRate); const stock = toNumber(body.stock);
-    if (gstRate < 0 || gstRate > 100 || stock < 0) return NextResponse.json({ error: "GST rate must be 0–100 and stock cannot be negative" }, { status: 400 });
+    const gstRate = toNumber(body.gstRate, toNumber(body.salesGstRate)); 
+    const purchaseGstRate = toNumber(body.purchaseGstRate, gstRate);
+    const salesGstRate = toNumber(body.salesGstRate, gstRate);
+    const stock = toNumber(body.stock);
+    if (purchaseGstRate < 0 || purchaseGstRate > 100 || salesGstRate < 0 || salesGstRate > 100 || stock < 0) return NextResponse.json({ error: "Purchase and Sales GST must be 0–100 and stock cannot be negative" }, { status: 400 });
+    const category = typeof body.category === "string" ? body.category.trim().slice(0, 100) || null : null;
     const adminId = access.user.workspaceId!;
     let product: Awaited<ReturnType<typeof prisma.product.create>> | null = null;
 
@@ -47,7 +51,7 @@ export async function POST(request: NextRequest) {
       while (usedNumbers.has(productNumber)) productNumber += 1;
 
       try {
-        product = await prisma.product.create({ data: { adminId, productNumber, name, sku, hsnCode: body.hsnCode || null, description: body.description || null, unit: body.unit || "Nos", gstRate, purchaseRate: toNumber(body.purchaseRate), sellingRate: toNumber(body.sellingRate), stock, minStock: toNumber(body.minStock), status: body.status === "inactive" ? "inactive" : "active" } });
+        product = await prisma.product.create({ data: { adminId, productNumber, name, sku, hsnCode: body.hsnCode || null, description: body.description || null, unit: body.unit || "Nos", gstRate: salesGstRate, purchaseGstRate, salesGstRate, category, purchaseRate: toNumber(body.purchaseRate), sellingRate: toNumber(body.sellingRate), stock, minStock: toNumber(body.minStock), status: body.status === "inactive" ? "inactive" : "active" } });
         break;
       } catch (error) {
         const dbError = error as { code?: string; meta?: { target?: unknown } };

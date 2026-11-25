@@ -63,6 +63,11 @@ export function CompanyForm({ company, onSubmit, onCancel, isLoading }: CompanyF
       gstNo: company?.gstNo ?? "",
       state: company?.state ?? "",
       stateCode: company?.stateCode ?? "",
+      bankName: company?.bankName ?? "",
+      bankHolderName: company?.bankHolderName ?? "",
+      bankAccountNumber: company?.bankAccountNumber ?? "",
+      bankIfscCode: company?.bankIfscCode ?? "",
+      bankBranchName: company?.bankBranchName ?? "",
       email: company?.email ?? "",
       date: company?.date ?? new Date().toISOString().split("T")[0],
       status: (company?.status ?? "active") as "active" | "inactive" | "pending" | "suspended",
@@ -86,6 +91,11 @@ export function CompanyForm({ company, onSubmit, onCancel, isLoading }: CompanyF
       gstNo: company.gstNo,
       state: company.state ?? "",
       stateCode: company.stateCode ?? "",
+      bankName: company.bankName ?? "",
+      bankHolderName: company.bankHolderName ?? "",
+      bankAccountNumber: company.bankAccountNumber ?? "",
+      bankIfscCode: company.bankIfscCode ?? "",
+      bankBranchName: company.bankBranchName ?? "",
       email: company.email,
       date: company.date,
       status: company.status as CompanyFormData["status"],
@@ -205,6 +215,37 @@ export function CompanyForm({ company, onSubmit, onCancel, isLoading }: CompanyF
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-blue-100 bg-white p-4 shadow-sm sm:p-5">
+          <SectionHeading icon={CreditCard} title="Bank Details" description="Bank information saved with documents issued by this company" />
+          <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="bankName" className="text-xs font-semibold text-slate-700">Bank Name</Label>
+              <Input id="bankName" maxLength={100} className={fieldClass} {...register("bankName")} aria-invalid={!!errors.bankName} />
+              {errors.bankName && <p className="text-xs text-red-600" role="alert">{errors.bankName.message}</p>}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bankHolderName" className="text-xs font-semibold text-slate-700">Account Holder</Label>
+              <Input id="bankHolderName" maxLength={100} className={fieldClass} {...register("bankHolderName")} aria-invalid={!!errors.bankHolderName} />
+              {errors.bankHolderName && <p className="text-xs text-red-600" role="alert">{errors.bankHolderName.message}</p>}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bankAccountNumber" className="text-xs font-semibold text-slate-700">Account Number</Label>
+              <Input id="bankAccountNumber" maxLength={30} className={fieldClass} {...register("bankAccountNumber")} aria-invalid={!!errors.bankAccountNumber} />
+              {errors.bankAccountNumber && <p className="text-xs text-red-600" role="alert">{errors.bankAccountNumber.message}</p>}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="bankIfscCode" className="text-xs font-semibold text-slate-700">IFSC Code</Label>
+              <Input id="bankIfscCode" maxLength={20} className={fieldClass} {...register("bankIfscCode")} aria-invalid={!!errors.bankIfscCode} />
+              {errors.bankIfscCode && <p className="text-xs text-red-600" role="alert">{errors.bankIfscCode.message}</p>}
+            </div>
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="bankBranchName" className="text-xs font-semibold text-slate-700">Branch</Label>
+              <Input id="bankBranchName" maxLength={100} className={fieldClass} {...register("bankBranchName")} aria-invalid={!!errors.bankBranchName} />
+              {errors.bankBranchName && <p className="text-xs text-red-600" role="alert">{errors.bankBranchName.message}</p>}
             </div>
           </div>
         </section>

@@ -67,6 +67,7 @@ interface InvoiceData {
   createdAt: string;
   company: InvoiceCompany | null;
   toCompany: InvoiceCompany | null;
+  billToCompany: InvoiceCompany | null;
   items: InvoiceItem[];
   workspace?: { id: number; username: string; firstName: string; lastName: string } | null;
 }
@@ -239,6 +240,25 @@ export function InvoiceClient({ documentType = "TAX_INVOICE" }: { documentType?:
       size: 180,
     },
     {
+      id: "customer",
+      header: "Customer / Recipient",
+      cell: (info) => {
+        const row = info.row.original;
+        const recipientName = row.toCompany?.name || row.billToCompany?.name;
+        return recipientName ? (
+          <Link
+            href={`${portalBase}/${isProforma ? "proforma-invoices" : "invoices"}/${row.id}`}
+            className="text-primary text-sm font-medium hover:underline"
+          >
+            {recipientName}
+          </Link>
+        ) : (
+          <span className="text-muted-foreground/40">—</span>
+        );
+      },
+      size: 180,
+    },
+    {
       accessorKey: "email",
       header: "Email",
       cell: (info) => {
@@ -332,8 +352,25 @@ export function InvoiceClient({ documentType = "TAX_INVOICE" }: { documentType?:
       id: "actions",
       header: "Option",
       cell: (info) => {
-        if (user.role !== "ADMIN" && !canPerform(user.actionPermissions, isProforma ? "proforma-invoices" : "invoices", "update") && !canPerform(user.actionPermissions, isProforma ? "proforma-invoices" : "invoices", "delete")) return null;
         const invoice = info.row.original;
+        const permissionModule = isProforma ? "proforma-invoices" : "invoices";
+        const canView = user.role !== "USER" || canPerform(user.actionPermissions, permissionModule, "view");
+        const canManage =
+          user.role === "ADMIN" ||
+          canPerform(user.actionPermissions, permissionModule, "update") ||
+          canPerform(user.actionPermissions, permissionModule, "delete");
+        if (!canManage) {
+          return canView ? (
+            <Link
+              href={`${portalBase}/${isProforma ? "proforma-invoices" : "invoices"}/${invoice.id}`}
+              className="text-muted-foreground hover:bg-muted/80 hover:text-foreground inline-flex size-8 items-center justify-center rounded-lg transition-colors"
+              title="View Details"
+              aria-label={`View ${isProforma ? "proforma invoice" : "invoice"} ${invoice.invoiceNo || invoice.orderId}`}
+            >
+              <Eye className="size-4" />
+            </Link>
+          ) : null;
+        }
         return (
           <div className="relative">
             <button

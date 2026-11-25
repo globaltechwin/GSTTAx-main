@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireApiAccess, workspaceWhere } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { calculatePurchaseOrder } from "@/lib/purchase-order-tax";
-import { allocateDocumentNumber, getDocumentNumberingConfig } from "@/lib/document-numbering";
+import { allocateDocumentNumber, getDocumentNumberingConfig, isDocumentCreationEnabled } from "@/lib/document-numbering";
 
 export async function GET(request: NextRequest) {
   const access = await requireApiAccess(request, "purchase-orders");
@@ -35,6 +35,9 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const adminId = access.user.workspaceId!;
     const settings = await prisma.workspaceSetting.findUnique({ where: { adminId_key: { adminId, key: "invoice" } }, select: { value: true } });
+    if (!isDocumentCreationEnabled(settings?.value, "PURCHASE_ORDER")) {
+      return NextResponse.json({ error: "Purchase Order creation is disabled by the Admin" }, { status: 403 });
+    }
     const numbering = getDocumentNumberingConfig(settings?.value, "PURCHASE_ORDER");
     const requestedNumber = typeof body.poNumber === "string" ? body.poNumber.trim() : "";
     if (!numbering.enabled && !requestedNumber) return NextResponse.json({ error: "Enter a Purchase Order number because automatic numbering is disabled by your Admin." }, { status: 400 });
@@ -43,7 +46,7 @@ export async function POST(request: NextRequest) {
     if (!vendor) return NextResponse.json({ error: "Select a valid vendor from your workspace" }, { status: 400 });
     const companyId = Number(body.companyId);
     const company = Number.isInteger(companyId) && companyId > 0
-      ? await prisma.company.findFirst({ where: { id: companyId, ...workspaceWhere(access.user) }, select: { id: true, state: true, signatureUrl: true, signatureWidth: true, signatureHeight: true } })
+      ? await prisma.company.findFirst({ where: { id: companyId, ...workspaceWhere(access.user) }, select: { id: true, state: true, logoUrl: true, signatureUrl: true, signatureWidth: true, signatureHeight: true, bankName: true, bankHolderName: true, bankAccountNumber: true, bankIfscCode: true, bankBranchName: true } })
       : null;
     if (!company) return NextResponse.json({ error: "Select a valid company from your workspace" }, { status: 400 });
     const rawItems = Array.isArray(body.items) ? body.items : [];
@@ -76,7 +79,11 @@ export async function POST(request: NextRequest) {
           orderDate, quoteNo: body.quoteNo || null,
           quoteDate: body.quoteDate ? new Date(body.quoteDate) : null, currency: body.currency || vendor.currency,
           shippingAddress: body.shippingAddress || null, senderDetails: body.senderDetails || null, companyId: company.id,
+          logoUrl: company.logoUrl ?? null,
           signatureUrl: company.signatureUrl ?? null, signatureWidth: company.signatureWidth ?? null, signatureHeight: company.signatureHeight ?? null,
+          bankName: company.bankName ?? null, bankHolderName: company.bankHolderName ?? null,
+          bankAccountNumber: company.bankAccountNumber ?? null, bankIfscCode: company.bankIfscCode ?? null,
+          bankBranchName: company.bankBranchName ?? null,
           subtotal: totals.subtotal, discountAmount: totals.discountAmount, igstAmount: totals.igstAmount,
           cgstAmount: totals.cgstAmount, sgstAmount: totals.sgstAmount, cessAmount: totals.cessAmount,
           grandTotal: totals.grandTotal, items: { create: totals.items },

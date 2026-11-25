@@ -5,6 +5,11 @@ export const companySchema = z.object({
   gstNo: z.string().optional(),
   state: z.string().max(50).optional(),
   stateCode: z.string().max(5).optional(),
+  bankName: z.string().max(100).optional(),
+  bankHolderName: z.string().max(100).optional(),
+  bankAccountNumber: z.string().max(30).optional(),
+  bankIfscCode: z.string().max(20).optional(),
+  bankBranchName: z.string().max(100).optional(),
   email: z
     .string()
     .optional()

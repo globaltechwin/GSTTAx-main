@@ -384,16 +384,6 @@ export function InvoiceTemplate({ invoice }: InvoiceTemplateProps) {
                     >
                       {company?.name?.substring(0, 10).toUpperCase() || "LOGO"}
                     </div>
-                    <div
-                      style={{
-                        fontSize: "6px",
-                        color: "#d97706",
-                        fontStyle: "italic",
-                        marginTop: "2px",
-                      }}
-                    >
-                      always there...
-                    </div>
                   </>
                 )}
               </div>
@@ -407,10 +397,10 @@ export function InvoiceTemplate({ invoice }: InvoiceTemplateProps) {
                   color: "#000",
                 }}
               >
-                {company?.name || "COMPANY NAME"}
+                {company?.name || ""}
               </div>
               <div style={{ fontSize: "10px", marginTop: "1px", color: "#000" }}>
-                {company?.address || "Company Address"}
+                {company?.address || ""}
               </div>
               {company?.email && (
                 <div style={{ fontSize: "10px", color: "#000" }}>{company.email}</div>
@@ -1079,6 +1069,7 @@ export function InvoiceTemplate({ invoice }: InvoiceTemplateProps) {
                     padding: S.cell,
                     textAlign: "right",
                     fontSize: "10px",
+                    whiteSpace: "nowrap",
                   }}
                 >
                   {formatRate(item.price)}
@@ -2064,7 +2055,7 @@ export function InvoiceTemplate({ invoice }: InvoiceTemplateProps) {
                   textAlign: "right",
                 }}
               >
-                For, {company?.name || "COMPANY NAME"}
+                For, {company?.name || ""}
               </div>
               <div
                 style={{

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireApiAccess } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getIndianFinancialYear } from "@/lib/invoice-numbering";
-import { extractDocumentSequence, financialYearBounds, getDocumentNumberingConfig, formatDocumentNumber, type NumberedDocumentType } from "@/lib/document-numbering";
+import { extractDocumentSequence, financialYearBounds, getDocumentNumberingConfig, isDocumentCreationEnabled, formatDocumentNumber, type NumberedDocumentType } from "@/lib/document-numbering";
 
 const moduleFor: Record<NumberedDocumentType, "invoices" | "delivery-challans" | "purchase-orders"> = {
   TAX_INVOICE: "invoices", PROFORMA: "invoices", DELIVERY_CHALLAN: "delivery-challans", PURCHASE_ORDER: "purchase-orders",
@@ -43,6 +43,7 @@ export async function GET(request: Request) {
       nextNumber: formatDocumentNumber(config, nextValue, date),
       automatic: config.enabled,
       allowManualOverride: !config.enabled || config.allowManualOverride,
+      creationEnabled: isDocumentCreationEnabled(setting?.value, type),
       financialYear: getIndianFinancialYear(date),
     });
   } catch (error) {

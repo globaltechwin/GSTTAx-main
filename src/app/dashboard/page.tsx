@@ -17,6 +17,7 @@ import {
 import { StatsCard } from "@/components/dashboard/stats-card";
 import { CompaniesTable } from "@/components/dashboard/companies-table";
 import { useSession } from "@/components/auth/session-provider";
+import { canPerform } from "@/lib/permissions";
 import {
   AreaChart,
   Area,
@@ -33,6 +34,7 @@ const quickActions = [
     icon: Building2,
     href: "/dashboard/companies",
     module: "companies",
+    permission: "create",
     color: "bg-primary/10 text-primary hover:bg-primary/20",
   },
   {
@@ -40,6 +42,7 @@ const quickActions = [
     icon: FileText,
     href: "/dashboard/invoices/new",
     module: "invoices",
+    permission: "create",
     color: "bg-violet-500/10 text-violet-600 hover:bg-violet-500/20",
   },
   {
@@ -47,6 +50,7 @@ const quickActions = [
     icon: Send,
     href: "/dashboard/to-companies",
     module: "to-companies",
+    permission: "create",
     color: "bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20",
   },
   {
@@ -54,28 +58,51 @@ const quickActions = [
     icon: TrendingUp,
     href: "/dashboard/turnover-report",
     module: "turnover-report",
+    permission: "view",
     color: "bg-amber-500/10 text-amber-600 hover:bg-amber-500/20",
   },
-];
+  {
+    label: "New Purchase",
+    icon: ShoppingCart,
+    href: "/dashboard/purchases",
+    module: "purchases",
+    permission: "create",
+    color: "bg-amber-500/10 text-amber-600 hover:bg-amber-500/20",
+  },
+] as const;
 
 interface DashboardData {
   username: string;
   totalCompanies: number | null;
   totalToCompanies: number | null;
   totalInvoices: number | null;
+  totalProformaInvoices: number | null;
   totalPurchases: number | null;
+  totalDeliveryChallans: number | null;
+  totalVendors: number | null;
+  totalPurchaseOrders: number | null;
   canViewCompanies: boolean;
   canViewToCompanies: boolean;
   canViewInvoices: boolean;
+  canViewProformaInvoices: boolean;
   canViewPurchases: boolean;
-  monthly: { month: string; invoices: number; purchases: number; revenue: number }[];
+  canViewDeliveryChallans: boolean;
+  canViewVendors: boolean;
+  canViewPurchaseOrders: boolean;
+  monthly: {
+    month: string;
+    invoices: number;
+    proformaInvoices: number;
+    purchases: number;
+    revenue: number;
+  }[];
   recentActivity: {
     id: string;
     action: string;
     detail: string;
     createdAt: string;
     href: string;
-    kind: "company" | "to-company" | "invoice" | "purchase";
+    kind: "company" | "to-company" | "invoice" | "proforma-invoice" | "purchase";
   }[];
 }
 
@@ -83,6 +110,7 @@ const activityStyles = {
   company: { icon: Building2, color: "text-primary" },
   "to-company": { icon: Send, color: "text-emerald-600" },
   invoice: { icon: FileText, color: "text-violet-600" },
+  "proforma-invoice": { icon: FileText, color: "text-violet-600" },
   purchase: { icon: ShoppingCart, color: "text-amber-600" },
 };
 
@@ -203,11 +231,14 @@ export default function DashboardPage() {
                 <h1 className="text-foreground flex items-center gap-2 text-2xl font-bold tracking-tight">
                   <span className="animate-fade-in">{greeting.emoji}</span>
                   <span>
-                    {greeting.text}, {user?.firstName || data?.username || "there"}!
+                    {user?.role === "USER" ? "Welcome" : greeting.text},{" "}
+                    {user?.firstName || data?.username || "there"}!
                   </span>
                 </h1>
                 <p className="text-muted-foreground mt-1 text-sm">
-                  Welcome back. Here&apos;s what&apos;s happening with your business today.
+                  {user?.role === "USER"
+                    ? "Your assigned workspace activity and available modules."
+                    : "Welcome back. Here&apos;s what&apos;s happening with your business today."}
                 </p>
               </div>
               <div className="flex items-center gap-4">
@@ -258,9 +289,9 @@ export default function DashboardPage() {
           )}
           {canViewModule("invoices") && (
             <StatsCard
-              title="Invoice"
+              title="Tax Invoice"
               value={data?.totalInvoices ?? "—"}
-              subtitle="Total Invoices"
+              subtitle="Total Tax Invoices"
               icon={<FileText className="size-5" strokeWidth={1.8} />}
               color="violet"
               delay={300}
@@ -278,6 +309,50 @@ export default function DashboardPage() {
               href="/dashboard/purchases"
             />
           )}
+          {canViewModule("proforma-invoices") && (
+            <StatsCard
+              title="Proforma Invoice"
+              value={data?.totalProformaInvoices ?? "—"}
+              subtitle="Total Proforma Invoices"
+              icon={<FileText className="size-5" strokeWidth={1.8} />}
+              color="violet"
+              delay={450}
+              href="/dashboard/proforma-invoices"
+            />
+          )}
+          {canViewModule("delivery-challans") && (
+            <StatsCard
+              title="Delivery Challan"
+              value={data?.totalDeliveryChallans ?? "—"}
+              subtitle="Total Delivery Challans"
+              icon={<FileText className="size-5" strokeWidth={1.8} />}
+              color="emerald"
+              delay={500}
+              href="/dashboard/delivery-challans"
+            />
+          )}
+          {canViewModule("vendors") && (
+            <StatsCard
+              title="Vendors"
+              value={data?.totalVendors ?? "—"}
+              subtitle="Total Vendors"
+              icon={<Building2 className="size-5" strokeWidth={1.8} />}
+              color="amber"
+              delay={550}
+              href="/dashboard/vendors"
+            />
+          )}
+          {canViewModule("purchase-orders") && (
+            <StatsCard
+              title="Purchase Orders"
+              value={data?.totalPurchaseOrders ?? "—"}
+              subtitle="Total Purchase Orders"
+              icon={<ShoppingCart className="size-5" strokeWidth={1.8} />}
+              color="blue"
+              delay={600}
+              href="/dashboard/purchase-orders"
+            />
+          )}
         </div>
 
         {/* Chart + Quick Actions Row */}
@@ -290,14 +365,24 @@ export default function DashboardPage() {
             <div className="mb-2 flex items-center justify-between">
               <div>
                 <h2 className="text-foreground text-lg font-semibold">Business Overview</h2>
-                <p className="text-muted-foreground text-sm">Invoices & purchases over time</p>
+                <p className="text-muted-foreground text-sm">
+                  Tax invoices, proformas & purchases over time
+                </p>
               </div>
-              {(canViewModule("invoices") || canViewModule("purchases")) && (
+              {(canViewModule("invoices") ||
+                canViewModule("proforma-invoices") ||
+                canViewModule("purchases")) && (
                 <div className="flex items-center gap-4">
                   {canViewModule("invoices") && (
                     <div className="flex items-center gap-1.5">
                       <div className="bg-primary size-2.5 rounded-full" />
-                      <span className="text-muted-foreground text-xs">Invoices</span>
+                      <span className="text-muted-foreground text-xs">Tax Invoices</span>
+                    </div>
+                  )}
+                  {canViewModule("proforma-invoices") && (
+                    <div className="flex items-center gap-1.5">
+                      <div className="size-2.5 rounded-full bg-violet-400" />
+                      <span className="text-muted-foreground text-xs">Proforma Invoices</span>
                     </div>
                   )}
                   {canViewModule("purchases") && (
@@ -320,6 +405,10 @@ export default function DashboardPage() {
                       <stop offset="5%" stopColor="oklch(0.38 0.15 265)" stopOpacity={0.3} />
                       <stop offset="95%" stopColor="oklch(0.38 0.15 265)" stopOpacity={0.02} />
                     </linearGradient>
+                    <linearGradient id="proformaInvoicesGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#a78bfa" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="#a78bfa" stopOpacity={0.02} />
+                    </linearGradient>
                     <linearGradient id="purchasesGradient" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#10b981" stopOpacity={0.25} />
                       <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
@@ -338,25 +427,43 @@ export default function DashboardPage() {
                     tick={{ fill: "oklch(0.5 0.01 250)", fontSize: 12 }}
                   />
                   <Tooltip content={<CustomTooltip />} />
-                  <Area
-                    type="monotone"
-                    dataKey="invoices"
-                    stroke="oklch(0.38 0.15 265)"
-                    strokeWidth={2.5}
-                    fill="url(#invoicesGradient)"
-                    animationDuration={2000}
-                    animationEasing="ease-out"
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="purchases"
-                    stroke="#10b981"
-                    strokeWidth={2}
-                    fill="url(#purchasesGradient)"
-                    animationDuration={2000}
-                    animationEasing="ease-out"
-                    animationBegin={500}
-                  />
+                  {canViewModule("invoices") && (
+                    <Area
+                      type="monotone"
+                      dataKey="invoices"
+                      name="Tax Invoices"
+                      stroke="oklch(0.38 0.15 265)"
+                      strokeWidth={2.5}
+                      fill="url(#invoicesGradient)"
+                      animationDuration={2000}
+                      animationEasing="ease-out"
+                    />
+                  )}
+                  {canViewModule("proforma-invoices") && (
+                    <Area
+                      type="monotone"
+                      dataKey="proformaInvoices"
+                      name="Proforma Invoices"
+                      stroke="#a78bfa"
+                      strokeWidth={2}
+                      fill="url(#proformaInvoicesGradient)"
+                      animationDuration={2000}
+                      animationEasing="ease-out"
+                    />
+                  )}
+                  {canViewModule("purchases") && (
+                    <Area
+                      type="monotone"
+                      dataKey="purchases"
+                      name="Purchases"
+                      stroke="#10b981"
+                      strokeWidth={2}
+                      fill="url(#purchasesGradient)"
+                      animationDuration={2000}
+                      animationEasing="ease-out"
+                      animationBegin={500}
+                    />
+                  )}
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -374,7 +481,10 @@ export default function DashboardPage() {
               <div className="grid grid-cols-2 gap-2">
                 {quickActions
                   .filter(
-                    (action) => user?.role !== "USER" || user.sidebarAccess.includes(action.module)
+                    (action) =>
+                      user?.role === "ADMIN" ||
+                      (user?.role === "USER" &&
+                        canPerform(user.actionPermissions, action.module, action.permission))
                   )
                   .map((action) => (
                     <Link

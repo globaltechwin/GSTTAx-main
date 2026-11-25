@@ -446,7 +446,6 @@
   #invoice-print.yo-invoice-print {
     width: 210mm !important;
     max-width: none !important;
-    min-height: 297mm !important;
     margin: 0 !important;
     padding: 8mm 10mm !important;
     box-sizing: border-box !important;

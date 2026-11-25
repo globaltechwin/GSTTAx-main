@@ -7,7 +7,12 @@ import { prisma } from "@/lib/db";
 const VALID_MODULES: ExportModule[] = [
   "companies",
   "to-companies",
+  "vendors",
+  "products",
   "invoices",
+  "delivery-challans",
+  "purchase-orders",
+  "purchases",
   "referrals",
 ];
 const VALID_FORMATS: ExportFormat[] = ["excel", "csv", "json"];

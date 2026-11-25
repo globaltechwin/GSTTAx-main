@@ -3,7 +3,16 @@ import { parse } from "csv-parse/sync";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 
-export type ImportModule = "companies" | "to-companies" | "referrals";
+export type ImportModule =
+  | "companies"
+  | "to-companies"
+  | "vendors"
+  | "products"
+  | "invoices"
+  | "delivery-challans"
+  | "purchase-orders"
+  | "purchases"
+  | "referrals";
 
 export interface ImportResult {
   imported: number;
@@ -47,8 +56,18 @@ function parseFileContent(buffer: Buffer, fileType: string): Record<string, unkn
 
 function mapRowToModel(
   row: Record<string, unknown>,
-  module: ImportModule
+  module: ImportModule,
+  columnMapping?: Record<string, string>
 ): Record<string, unknown> | null {
+  const normalized = { ...row };
+  if (columnMapping) {
+    for (const [sourceColumn, targetField] of Object.entries(columnMapping)) {
+      if (targetField && sourceColumn in row) normalized[targetField] = row[sourceColumn];
+    }
+  }
+  const v = (key: string, ...aliases: string[]) =>
+    normalized[key] ?? aliases.map((alias) => normalized[alias]).find((value) => value !== undefined && value !== "");
+  const text = (key: string, ...aliases: string[]) => String(v(key, ...aliases) ?? "").trim();
   if (module === "companies") {
     return {
       name: String(row.name || row.Name || row.company_name || "").trim(),
@@ -92,6 +111,109 @@ function mapRowToModel(
       date: parseDate(row.date || row.Date),
     };
   }
+  if (module === "vendors") {
+    const name = text("name", "Name", "Vendor Name");
+    if (!name) return null;
+    return {
+      name,
+      gstin: text("gstin", "GST", "GSTIN") || null,
+      email: text("email", "Email") || null,
+      mobile: text("mobile", "Mobile", "Phone") || null,
+      addressLine1: text("address", "Address", "Address Line 1") || null,
+      state: text("state", "State") || null,
+      pan: text("pan", "PAN") || null,
+    };
+  }
+  if (module === "products") {
+    const name = text("name", "Name", "Product Name");
+    const sku = text("sku", "SKU", "Product SKU");
+    if (!name || !sku) return null;
+    const purchaseGstRate = Number(text("purchaseGstRate", "Purchase GST", "Purchase GST %") || 0);
+    const salesGstRate = Number(text("salesGstRate", "Sales GST", "Sales GST %", "GST") || 0);
+    if (!Number.isFinite(purchaseGstRate) || purchaseGstRate < 0 || purchaseGstRate > 100 ||
+        !Number.isFinite(salesGstRate) || salesGstRate < 0 || salesGstRate > 100) {
+      throw new Error("Purchase GST and Sales GST must be between 0 and 100");
+    }
+    return {
+      name,
+      sku,
+      hsnCode: text("hsnCode", "HSN", "HSN Code") || null,
+      description: text("description", "Description") || null,
+      category: text("category", "Category") || null,
+      unit: text("unit", "Unit") || "Nos",
+      purchaseGstRate,
+      salesGstRate,
+      gstRate: salesGstRate,
+      purchaseRate: Number(text("purchaseRate", "Purchase Rate", "Purchase Price") || 0),
+      sellingRate: Number(text("sellingRate", "Sales Rate", "Sales Price", "Selling Rate") || 0),
+      stock: 0,
+      minStock: Number(text("minStock", "Minimum Stock") || 0),
+      status: text("status", "Status") === "inactive" ? "inactive" : "active",
+    };
+  }
+  if (module === "purchases") {
+    const partyName = text("partyName", "Party Name", "Vendor Name");
+    const invoiceNo = text("invoiceNo", "Invoice No", "Invoice Number");
+    if (!partyName || !invoiceNo) return null;
+    const invoiceDate = parseDate(v("invoiceDate", "Invoice Date", "Date"));
+    const taxableValue = Number(text("taxableValue", "Taxable Value", "Amount") || 0);
+    const rate = Number(text("gstRate", "GST", "GST Rate") || 0);
+    return {
+      partyName,
+      invoiceNo,
+      invoiceDate,
+      gstNo: text("gstNo", "GST", "GSTIN") || null,
+      state: text("state", "State") || null,
+      rate,
+      taxableValue,
+      igst: Number(text("igst", "IGST") || 0),
+      cgst: Number(text("cgst", "CGST") || 0),
+      sgst: Number(text("sgst", "SGST") || 0),
+      totalAmount: Number(text("totalAmount", "Total", "Total Amount") || taxableValue),
+    };
+  }
+  if (module === "invoices") {
+    const orderId = text("orderId", "Order ID");
+    const invoiceNo = text("invoiceNo", "Invoice No", "Invoice Number");
+    if (!invoiceNo && !orderId) return null;
+    return {
+      orderId: orderId || invoiceNo,
+      invoiceNo,
+      date: parseDate(v("date", "Date", "Invoice Date")),
+      documentType: text("documentType", "Document Type") || "TAX_INVOICE",
+      amount: Number(text("amount", "Amount", "Subtotal") || 0),
+      total: Number(text("total", "Total", "Grand Total") || 0),
+      taxType: text("taxType", "Tax Type") || "CGST_SGST",
+    };
+  }
+  if (module === "delivery-challans") {
+    const challanNumber = text("challanNumber", "Challan No", "Challan Number");
+    if (!challanNumber) return null;
+    return {
+      challanNumber,
+      challanDate: parseDate(v("challanDate", "Challan Date", "Date")),
+      deliveryDate: v("deliveryDate", "Delivery Date") ? parseDate(v("deliveryDate", "Delivery Date")) : null,
+      companyName: text("companyName", "Company", "Company Name") || "Company",
+      recipientName: text("recipientName", "Recipient", "Customer Name") || "Customer",
+      recipientAddress: text("recipientAddress", "Address") || null,
+      recipientGstin: text("recipientGstin", "GSTIN", "GST") || null,
+      status: text("status", "Status") || "DRAFT",
+    };
+  }
+  if (module === "purchase-orders") {
+    const poNumber = text("poNumber", "PO Number", "Purchase Order No");
+    const vendorName = text("vendorName", "Vendor", "Vendor Name");
+    if (!poNumber || !vendorName) return null;
+    return {
+      poNumber,
+      vendorName,
+      orderDate: parseDate(v("orderDate", "PO Date", "Date")),
+      currency: text("currency", "Currency") || "INR",
+      subtotal: Number(text("subtotal", "Subtotal") || 0),
+      grandTotal: Number(text("grandTotal", "Total", "Grand Total") || 0),
+      status: text("status", "Status") || "DRAFT",
+    };
+  }
   return null;
 }
 
@@ -130,6 +252,48 @@ async function checkDuplicate(
     });
     return !!existing;
   }
+  if (module === "vendors") {
+    const gstin = data.gstin as string | null;
+    const existing = gstin
+      ? await prisma.vendor.findFirst({ where: { adminId, gstin }, select: { id: true } })
+      : await prisma.vendor.findFirst({ where: { adminId, name: data.name as string }, select: { id: true } });
+    return !!existing;
+  }
+  if (module === "products") {
+    const existing = await prisma.product.findFirst({
+      where: { adminId, sku: data.sku as string },
+      select: { id: true },
+    });
+    return !!existing;
+  }
+  if (module === "purchases") {
+    const existing = await prisma.purchase.findFirst({
+      where: { adminId, partyName: data.partyName as string, invoiceNo: data.invoiceNo as string },
+      select: { id: true },
+    });
+    return !!existing;
+  }
+  if (module === "invoices") {
+    const invoiceNo = data.invoiceNo as string;
+    const existing = invoiceNo
+      ? await prisma.invoice.findFirst({ where: { adminId, invoiceNo }, select: { id: true } })
+      : await prisma.invoice.findFirst({ where: { adminId, orderId: data.orderId as string }, select: { id: true } });
+    return !!existing;
+  }
+  if (module === "delivery-challans") {
+    const existing = await prisma.deliveryChallan.findFirst({
+      where: { adminId, challanNumber: data.challanNumber as string },
+      select: { id: true },
+    });
+    return !!existing;
+  }
+  if (module === "purchase-orders") {
+    const existing = await prisma.purchaseOrder.findFirst({
+      where: { adminId, poNumber: data.poNumber as string },
+      select: { id: true },
+    });
+    return !!existing;
+  }
   return false;
 }
 
@@ -138,7 +302,8 @@ export async function importData(
   fileType: string,
   module: ImportModule,
   user: string,
-  adminId: number
+  adminId: number,
+  columnMapping?: Record<string, string>
 ): Promise<ImportResult & { historyId: number }> {
   const fileName = `import_${module}_${Date.now()}.${fileType}`;
   const fileSize = `${(buffer.length / 1024).toFixed(1)} KB`;
@@ -164,7 +329,7 @@ export async function importData(
 
     for (const rawRow of records) {
       try {
-        const mapped = mapRowToModel(rawRow, module);
+        const mapped = mapRowToModel(rawRow, module, columnMapping);
         if (!mapped || !mapped.name) {
           skipped++;
           continue;
@@ -196,6 +361,70 @@ export async function importData(
               ...mapped,
               adminId,
             } as Prisma.ReferralUncheckedCreateInput,
+          });
+        } else if (module === "vendors") {
+          await prisma.vendor.create({
+            data: {
+              ...mapped,
+              adminId,
+            } as Prisma.VendorUncheckedCreateInput,
+          });
+        } else if (module === "products") {
+          const existingNumbers = await prisma.product.findMany({
+            where: { adminId },
+            select: { productNumber: true },
+          });
+          const used = new Set(existingNumbers.map((item) => item.productNumber));
+          let productNumber = 1;
+          while (used.has(productNumber)) productNumber++;
+          await prisma.product.create({
+            data: {
+              ...mapped,
+              productNumber,
+              adminId,
+            } as Prisma.ProductUncheckedCreateInput,
+          });
+        } else if (module === "purchases") {
+          await prisma.purchase.create({
+            data: {
+              ...mapped,
+              adminId,
+            } as Prisma.PurchaseUncheckedCreateInput,
+          });
+        } else if (module === "invoices") {
+          await prisma.invoice.create({
+            data: {
+              ...mapped,
+              adminId,
+              date: mapped.date as Date,
+            } as Prisma.InvoiceUncheckedCreateInput,
+          });
+        } else if (module === "delivery-challans") {
+          await prisma.deliveryChallan.create({
+            data: {
+              ...mapped,
+              adminId,
+            } as Prisma.DeliveryChallanUncheckedCreateInput,
+          });
+        } else if (module === "purchase-orders") {
+          const vendor = await prisma.vendor.findFirst({
+            where: { adminId, name: mapped.vendorName as string },
+            select: { id: true, gstin: true },
+          });
+          if (!vendor) throw new Error(`Vendor not found: ${String(mapped.vendorName)}`);
+          await prisma.purchaseOrder.create({
+            data: {
+              poNumber: mapped.poNumber as string,
+              vendorId: vendor.id,
+              vendorName: mapped.vendorName as string,
+              gstin: vendor.gstin,
+              orderDate: mapped.orderDate as Date,
+              currency: mapped.currency as string,
+              subtotal: mapped.subtotal as number,
+              grandTotal: mapped.grandTotal as number,
+              status: mapped.status as string,
+              adminId,
+            },
           });
         }
         imported++;

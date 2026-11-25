@@ -35,7 +35,7 @@ const right: CSSProperties = { textAlign: "right", whiteSpace: "normal", overflo
 const table: CSSProperties = { width: "100%", borderCollapse: "collapse", tableLayout: "fixed" };
 
 function CompanyLogo({ invoice, maxHeight = 76 }: { invoice: InvoicePrintData; maxHeight?: number }) {
-  const src = invoice.company?.logoUrl || invoice.logoUrl;
+  const src = invoice.logoUrl || invoice.company?.logoUrl;
   return src ? <img src={src} alt="Company logo" style={{ maxWidth: "100%", maxHeight, objectFit: "contain", display: "block" }} /> : null;
 }
 function SellerText({ invoice }: { invoice: InvoicePrintData }) {
@@ -115,13 +115,13 @@ export function YoInvoiceTemplate({ invoice }: { invoice: InvoicePrintData }) {
     current.taxable += row.base; current.tax += row.tax; hsnMap.set(key, current);
   });
   const hsnRows = Array.from(hsnMap.values());
-  const shell: CSSProperties = { width: "190mm", maxWidth: "190mm", minHeight: "277mm", margin: "0 auto", padding: "3mm", boxSizing: "border-box", background: "#fff", color: "#111", border: "1px solid #777", fontFamily: "Arial, Helvetica, sans-serif", fontSize: 10, lineHeight: 1.22 };
-  const logoSrc = company?.logoUrl || invoice.logoUrl;
+  const shell: CSSProperties = { width: "190mm", maxWidth: "190mm", margin: "0 auto", padding: "3mm", boxSizing: "border-box", background: "#fff", color: "#111", border: "1px solid #777", fontFamily: "Arial, Helvetica, sans-serif", fontSize: 10, lineHeight: 1.22 };
+  const logoSrc = invoice.logoUrl || company?.logoUrl;
 
   const proformaDocument = <>
     <table style={table}><colgroup><col style={{ width: "76%" }}/><col style={{ width: "24%" }}/></colgroup><tbody>
       <tr>
-        <td style={{ ...cell, height: 34, borderBottom: 0 }}><SellerText invoice={invoice}/></td>
+        <td style={{ ...cell, borderBottom: 0 }}><SellerText invoice={invoice}/></td>
         <td style={{ ...cell, borderBottom: 0, textAlign: "center", verticalAlign: "middle" }}><CompanyLogo invoice={invoice} maxHeight={88}/></td>
       </tr>
       <tr><td colSpan={2} style={{ ...head, fontSize: 15, padding: "5px" }}>Proforma Invoice</td></tr>
@@ -135,13 +135,13 @@ export function YoInvoiceTemplate({ invoice }: { invoice: InvoicePrintData }) {
       <tr><td colSpan={2} style={cell}><b>Dear Sir,</b><br/>We are pleased to confirm your order for the following product as per terms and conditions mentioned below.</td></tr>
     </tbody></table>
     <table style={{ ...table, marginTop: 0 }}><colgroup>{["5%","51%","10%","6%","8%","6%","6%","8%"].map((w,i)=><col key={i} style={{width:w}}/>)}</colgroup><thead><tr>{["Sl No","Description of Goods","HSN Code","Qty","Rate","Per","Tax (%)","Amount"].map(h=><th key={h} style={head}>{h}</th>)}</tr></thead><tbody>
-      {invoice.items.map((item,index)=><tr key={item.id || index} style={{ height: 25 }}><td style={{...cell,textAlign:"center"}}>{index+1}</td><td style={cell}>{item.description || ""}</td><td style={{...cell,textAlign:"center"}}>{item.hsn || item.sac || ""}</td><td style={{...cell,textAlign:"center"}}>{item.quantity}</td><td style={{...cell,...right}}>{money(Number(item.price || 0))}</td><td style={{...cell,textAlign:"center"}}>{item.per || item.unit || "Nos"}</td><td style={{...cell,textAlign:"center"}}>{taxRows[index].rate}%</td><td style={{...cell,...right}}>{money(Number(item.amount || 0))}</td></tr>)}
+      {invoice.items.map((item,index)=><tr key={item.id || index}><td style={{...cell,textAlign:"center"}}>{index+1}</td><td style={cell}>{item.description || ""}</td><td style={{...cell,textAlign:"center"}}>{item.hsn || item.sac || ""}</td><td style={{...cell,textAlign:"center"}}>{item.quantity}</td><td style={{...cell,...right}}>{money(Number(item.price || 0))}</td><td style={{...cell,textAlign:"center"}}>{item.per || item.unit || "Nos"}</td><td style={{...cell,textAlign:"center"}}>{taxRows[index].rate}%</td><td style={{...cell,...right}}>{money(Number(item.amount || 0))}</td></tr>)}
       <tr><td colSpan={3} style={{...cell,textAlign:"right",fontWeight:700}}>Total</td><td style={{...cell,textAlign:"center",fontWeight:700}}>{totalQty}</td><td colSpan={4} style={cell}/></tr>
     </tbody></table>
     <table style={{...table,marginTop:0}}><colgroup><col style={{width:"58%"}}/><col style={{width:"42%"}}/></colgroup><tbody><tr>
       <td style={cell}><b>Bank Detail</b><br/>BENEFICIARY NAME: {invoice.bankHolderName || company?.bankHolderName || company?.name || ""}<br/>BANK NAME: {invoice.bankName || company?.bankName || ""}<br/>A/C NO: {invoice.bankAccountNumber || company?.bankAccountNumber || ""}<br/>BRANCH: {invoice.bankBranchName || company?.bankBranchName || ""}<br/>IFSC CODE: {invoice.bankIfscCode || company?.bankIfscCode || ""}</td>
       <td style={{...cell,verticalAlign:"top"}}><Totals invoice={invoice} subtotal={subtotal} discount={discount} cgst={cgst} sgst={sgst} igst={igst} total={total} roundOff={roundOff} proforma/></td>
-    </tr><tr><td colSpan={2} style={cell}><b>Amount Chargeable (In Words) :</b> {numberWords(total)}</td></tr><tr><td colSpan={2} style={{...cell,height:78,textAlign:"right",verticalAlign:"bottom",borderBottom:"1px solid #777"}}><b>For {company?.name || ""}</b><br/>{company?.signatureUrl ? <img src={company.signatureUrl} alt="Authorised signature" style={{display:"inline-block",width:`${Math.max(60,Math.min(320,Number(company.signatureWidth||160)))}px`,height:`${Math.max(25,Math.min(140,Number(company.signatureHeight||60)))}px`,objectFit:"contain",objectPosition:"right bottom"}}/> : <br/>}<br/>Authorised Signatory</td></tr></tbody></table>
+    </tr><tr><td colSpan={2} style={cell}><b>Amount Chargeable (In Words) :</b> {numberWords(total)}</td></tr>    <tr><td colSpan={2} style={{...cell,textAlign:"right",verticalAlign:"bottom",borderBottom:"1px solid #777"}}><b>For {company?.name || ""}</b><br/>{company?.signatureUrl && <img src={company.signatureUrl} alt="Authorised signature" style={{display:"inline-block",width:`${Math.max(60,Math.min(320,Number(company.signatureWidth||160)))}px`,height:`${Math.max(25,Math.min(140,Number(company.signatureHeight||60)))}px`,objectFit:"contain",objectPosition:"right bottom"}}/>}<br/>Authorised Signatory</td></tr></tbody></table>
   </>;
 
   const taxDocument = <>
@@ -173,7 +173,7 @@ export function YoInvoiceTemplate({ invoice }: { invoice: InvoicePrintData }) {
       <tr><td colSpan={2} style={cell}><b>Buyer</b><br/><BuyerText invoice={invoice}/></td></tr>
     </tbody></table>
     <table style={{...table,marginTop:0}}><colgroup>{["4%","28%","9%","7%","5%","8%","11%","7%","10%","11%"].map((w,i)=><col key={i} style={{width:w}}/>)}</colgroup><thead><tr>{["S.No","Description of Goods","HSN/SAC","Quantity","UOM","Rate","Amount","Tax (%)","IGST / GST","Total"].map(h=><th key={h} style={head}>{h}</th>)}</tr></thead><tbody>
-      {invoice.items.map((item,index)=>{const row=taxRows[index];const amount=Number(item.amount||0);return <tr key={item.id||index} style={{height:38}}><td style={{...cell,textAlign:"center"}}>{index+1}</td><td style={cell}>{item.description||""}</td><td style={{...cell,textAlign:"center"}}>{item.hsn||item.sac||""}</td><td style={{...cell,textAlign:"center"}}>{item.quantity}</td><td style={{...cell,textAlign:"center"}}>{item.per||item.unit||"Nos"}</td><td style={{...cell,...right}}>{money(Number(item.price||0))}</td><td style={{...cell,...right}}>{money(amount)}</td><td style={{...cell,textAlign:"center"}}>{row.rate}%</td><td style={{...cell,...right}}>{money(row.tax)}</td><td style={{...cell,...right}}>{money(amount+row.tax)}</td></tr>})}
+      {invoice.items.map((item,index)=>{const row=taxRows[index];const amount=Number(item.amount||0);return <tr key={item.id||index}><td style={{...cell,textAlign:"center"}}>{index+1}</td><td style={cell}>{item.description||""}</td><td style={{...cell,textAlign:"center"}}>{item.hsn||item.sac||""}</td><td style={{...cell,textAlign:"center"}}>{item.quantity}</td><td style={{...cell,textAlign:"center"}}>{item.per||item.unit||"Nos"}</td><td style={{...cell,...right,whiteSpace:"nowrap",minWidth:"95px"}}>{money(Number(item.price||0))}</td><td style={{...cell,...right}}>{money(amount)}</td><td style={{...cell,textAlign:"center"}}>{row.rate}%</td><td style={{...cell,...right}}>{money(row.tax)}</td><td style={{...cell,...right}}>{money(amount+row.tax)}</td></tr>})}
       <tr><td colSpan={3} style={{...cell,textAlign:"right",fontWeight:700}}>Total</td><td style={{...cell,textAlign:"center",fontWeight:700}}>{totalQty}</td><td style={cell}/><td style={cell}/><td style={{...cell,...right,fontWeight:700}}>{money(subtotal)}</td><td style={cell}/><td style={{...cell,...right,fontWeight:700}}>{money(tax)}</td><td style={{...cell,...right,fontWeight:700}}>{money(subtotal+tax)}</td></tr>
     </tbody></table>
     <table style={{...table,marginTop:0}}><colgroup><col style={{width:"66%"}}/><col style={{width:"34%"}}/></colgroup><tbody>
@@ -181,13 +181,12 @@ export function YoInvoiceTemplate({ invoice }: { invoice: InvoicePrintData }) {
       <tr><td colSpan={2} style={cell}><b>HSN/SAC Tax Summary</b><table style={{...table,marginTop:3}}><colgroup><col style={{width:"25%"}}/><col style={{width:"25%"}}/><col style={{width:"25%"}}/><col style={{width:"25%"}}/></colgroup><thead><tr><th style={head}>HSN/SAC</th><th style={head}>Taxable Value</th><th style={head}>Tax Type / Rate</th><th style={head}>Tax Amount</th></tr></thead><tbody>{hsnRows.map((r,i)=><tr key={`${r.hsn}-${r.rate}-${i}`}><td style={cell}>{r.hsn}</td><td style={{...cell,...right}}>{money(r.taxable)}</td><td style={{...cell,textAlign:"center"}}>{r.type === "IGST" ? "IGST" : r.type === "CGST_SGST" ? "GST (CGST + SGST)" : "No GST"} ({r.rate}%)</td><td style={{...cell,...right}}>{money(r.tax)}</td></tr>)}<tr><td style={{...cell,fontWeight:700}}>Total</td><td style={{...cell,...right,fontWeight:700}}>{money(hsnRows.reduce((s,r)=>s+r.taxable,0))}</td><td style={cell}/><td style={{...cell,...right,fontWeight:700}}>{money(tax)}</td></tr></tbody></table><div style={{marginTop:4}}><b>Tax Amount (In Words) :</b> {numberWords(tax)}</div></td></tr>
       <tr><td colSpan={2} style={cell}><b>Bank Detail</b><br/>BENEFICIARY: {invoice.bankHolderName || company?.bankHolderName || company?.name || ""}<br/>BANK NAME: {invoice.bankName || company?.bankName || ""}<br/>A/C NO: {invoice.bankAccountNumber || company?.bankAccountNumber || ""}<br/>IFSC CODE: {invoice.bankIfscCode || company?.bankIfscCode || ""}<br/>BRANCH: {invoice.bankBranchName || company?.bankBranchName || ""}</td></tr>
       <tr><td colSpan={2} style={cell}><b>Terms</b> {invoice.termsAndConditions || "All disputes subject to Chennai Jurisdiction only."}<br/><b>Declaration</b> Computerized generated Invoice. Signature not required <span style={{float:"right"}}>E &amp; OE</span></td></tr>
-      <tr><td colSpan={2} style={{...cell,height:76,textAlign:"right",verticalAlign:"bottom",borderTop:0}}><b>For {company?.name||""}</b><br/>{company?.signatureUrl ? <img src={company.signatureUrl} alt="Authorised signature" style={{display:"inline-block",width:`${Math.max(60,Math.min(320,Number(company.signatureWidth||160)))}px`,height:`${Math.max(25,Math.min(140,Number(company.signatureHeight||60)))}px`,objectFit:"contain",objectPosition:"right bottom"}}/> : <br/>}<br/>Authorised Signatory</td></tr>
+      <tr><td colSpan={2} style={{...cell,textAlign:"right",verticalAlign:"bottom",borderTop:0}}><b>For {company?.name||""}</b><br/>{company?.signatureUrl && <img src={company.signatureUrl} alt="Authorised signature" style={{display:"inline-block",width:`${Math.max(60,Math.min(320,Number(company.signatureWidth||160)))}px`,height:`${Math.max(25,Math.min(140,Number(company.signatureHeight||60)))}px`,objectFit:"contain",objectPosition:"right bottom"}}/>}<br/>Authorised Signatory</td></tr>
     </tbody></table>
   </>;
 
   return <div id="invoice-print" className="yo-invoice-print" style={shell}>
     {proforma ? proformaDocument : taxDocument}
-    <div style={{fontSize:9,marginTop:3}}>Page 1 of 1</div>
     <style>{`
       .yo-invoice-print, .yo-invoice-print * { box-sizing: border-box; }
       .yo-invoice-print table { page-break-inside: auto; }
@@ -195,7 +194,7 @@ export function YoInvoiceTemplate({ invoice }: { invoice: InvoicePrintData }) {
       @page { size: A4 portrait; margin: 0; }
       @media print {
         html, body { width: 210mm !important; min-width: 210mm !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
-        #invoice-print.yo-invoice-print { width: 210mm !important; max-width: none !important; min-height: 297mm !important; margin: 0 !important; padding: 8mm 10mm !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; font-size: 9.5px !important; }
+        #invoice-print.yo-invoice-print { width: 210mm !important; max-width: none !important; margin: 0 !important; padding: 8mm 10mm !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
         .yo-invoice-print table { width: 100% !important; }
       }
     `}</style>

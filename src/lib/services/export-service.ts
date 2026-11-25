@@ -2,7 +2,16 @@ import * as XLSX from "xlsx";
 import Papa from "papaparse";
 import { prisma } from "@/lib/db";
 
-export type ExportModule = "companies" | "to-companies" | "invoices" | "referrals";
+export type ExportModule =
+  | "companies"
+  | "to-companies"
+  | "vendors"
+  | "products"
+  | "invoices"
+  | "delivery-challans"
+  | "purchase-orders"
+  | "purchases"
+  | "referrals";
 export type ExportFormat = "excel" | "csv" | "json";
 
 interface ExportFilters {
@@ -83,6 +92,84 @@ async function fetchModuleData(
         email: r.email ?? "",
         mobile: r.mobile ?? "",
         date: r.date.toISOString().split("T")[0],
+      })) as Record<string, unknown>[];
+    }
+    case "vendors": {
+      const rows = await prisma.vendor.findMany({ where: where as never, orderBy: { id: "asc" } });
+      return rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        gstin: r.gstin ?? "",
+        pan: r.pan ?? "",
+        email: r.email ?? "",
+        mobile: r.mobile ?? "",
+        address: r.addressLine1 ?? "",
+        state: r.state ?? "",
+        status: r.status,
+      })) as Record<string, unknown>[];
+    }
+    case "products": {
+      const rows = await prisma.product.findMany({ where: where as never, orderBy: { id: "asc" } });
+      return rows.map((r) => ({
+        id: r.id,
+        productCode: `PRD-${String(r.productNumber).padStart(4, "0")}`,
+        name: r.name,
+        sku: r.sku,
+        hsnCode: r.hsnCode ?? "",
+        category: r.category ?? "",
+        unit: r.unit,
+        purchaseGstRate: r.purchaseGstRate.toString(),
+        salesGstRate: r.salesGstRate.toString(),
+        purchaseRate: r.purchaseRate.toString(),
+        sellingRate: r.sellingRate.toString(),
+        stock: r.stock.toString(),
+        minStock: r.minStock.toString(),
+        status: r.status,
+      })) as Record<string, unknown>[];
+    }
+    case "purchases": {
+      const rows = await prisma.purchase.findMany({ where: where as never, orderBy: { id: "asc" } });
+      return rows.map((r) => ({
+        id: r.id,
+        partyName: r.partyName,
+        invoiceNo: r.invoiceNo,
+        invoiceDate: r.invoiceDate.toISOString().split("T")[0],
+        gstNo: r.gstNo ?? "",
+        state: r.state ?? "",
+        gstRate: r.rate.toString(),
+        taxableValue: r.taxableValue.toString(),
+        igst: r.igst.toString(),
+        cgst: r.cgst.toString(),
+        sgst: r.sgst.toString(),
+        totalAmount: r.totalAmount.toString(),
+      })) as Record<string, unknown>[];
+    }
+    case "delivery-challans": {
+      const rows = await prisma.deliveryChallan.findMany({ where: where as never, orderBy: { id: "asc" } });
+      return rows.map((r) => ({
+        id: r.id,
+        challanNumber: r.challanNumber,
+        challanDate: r.challanDate.toISOString().split("T")[0],
+        deliveryDate: r.deliveryDate?.toISOString().split("T")[0] ?? "",
+        companyName: r.companyName,
+        recipientName: r.recipientName,
+        recipientAddress: r.recipientAddress ?? "",
+        recipientGstin: r.recipientGstin ?? "",
+        status: r.status,
+      })) as Record<string, unknown>[];
+    }
+    case "purchase-orders": {
+      const rows = await prisma.purchaseOrder.findMany({ where: where as never, orderBy: { id: "asc" } });
+      return rows.map((r) => ({
+        id: r.id,
+        poNumber: r.poNumber,
+        vendorName: r.vendorName,
+        gstin: r.gstin ?? "",
+        orderDate: r.orderDate.toISOString().split("T")[0],
+        currency: r.currency,
+        subtotal: r.subtotal.toString(),
+        grandTotal: r.grandTotal.toString(),
+        status: r.status,
       })) as Record<string, unknown>[];
     }
     case "invoices": {

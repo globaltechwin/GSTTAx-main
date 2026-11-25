@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireApiAccess, workspaceWhere } from "@/lib/auth";
-import { allocateDocumentNumber, getDocumentNumberingConfig } from "@/lib/document-numbering";
+import { allocateDocumentNumber, getDocumentNumberingConfig, isDocumentCreationEnabled } from "@/lib/document-numbering";
 
 const clean = (value: unknown) => typeof value === "string" ? value.trim() : "";
 const dateValue = (value: unknown) => {
@@ -81,6 +81,9 @@ export async function POST(request: NextRequest) {
     if (body.companyId && !company) return NextResponse.json({ error: "Selected company was not found in this workspace" }, { status: 400 });
     if (body.recipientId && !recipient) return NextResponse.json({ error: "Selected recipient was not found in this workspace" }, { status: 400 });
     const settings = await prisma.workspaceSetting.findUnique({ where: { adminId_key: { adminId, key: "invoice" } }, select: { value: true } });
+    if (!isDocumentCreationEnabled(settings?.value, "DELIVERY_CHALLAN")) {
+      return NextResponse.json({ error: "Delivery Challan creation is disabled by the Admin" }, { status: 403 });
+    }
     const numbering = getDocumentNumberingConfig(settings?.value, "DELIVERY_CHALLAN");
     if (!numbering.enabled && !requestedNumber) return NextResponse.json({ error: "Enter a Delivery Challan number because automatic numbering is disabled by your Admin." }, { status: 400 });
     const createChallan = () => prisma.$transaction(async (tx) => {
@@ -95,9 +98,15 @@ export async function POST(request: NextRequest) {
       companyId: company?.id ?? null, companyName: company?.name || clean(body.companyName) || "",
       companyAddress: company?.address || clean(body.companyAddress) || null, companyGstin: company?.gstNo || clean(body.companyGstin) || null,
       companyPhone: company?.phone || clean(body.companyPhone) || null,
+      logoUrl: company?.logoUrl ?? null,
       signatureUrl: company?.signatureUrl ?? null,
       signatureWidth: company?.signatureWidth ?? null,
       signatureHeight: company?.signatureHeight ?? null,
+      bankName: company?.bankName ?? null,
+      bankHolderName: company?.bankHolderName ?? null,
+      bankAccountNumber: company?.bankAccountNumber ?? null,
+      bankIfscCode: company?.bankIfscCode ?? null,
+      bankBranchName: company?.bankBranchName ?? null,
       recipientId: recipient?.id ?? null, recipientName: recipient?.name || recipientName,
       recipientAddress: recipient?.address || clean(body.recipientAddress) || null,
       recipientGstin: recipient?.gstNo || clean(body.recipientGstin) || null,

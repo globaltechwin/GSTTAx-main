@@ -46,10 +46,13 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     }
     const { companyId, gstNo, partyName, invoiceNo, invoiceDate, state, rate, taxableValue, igst, cgst, sgst, items } =
       parsed.data;
-    if (companyId) {
-      const company = await prisma.company.findFirst({ where: { id: companyId, adminId: access.user.workspaceId, status: "active" }, select: { id: true } });
-      if (!company) return NextResponse.json({ error: "Selected company is invalid for this workspace" }, { status: 400 });
-    }
+    const company = companyId
+      ? await prisma.company.findFirst({
+          where: { id: companyId, adminId: access.user.workspaceId, status: "active" },
+          select: { id: true, logoUrl: true, signatureUrl: true, signatureWidth: true, signatureHeight: true },
+        })
+      : null;
+    if (companyId && !company) return NextResponse.json({ error: "Selected company is invalid for this workspace" }, { status: 400 });
     if (Number.isNaN(new Date(invoiceDate).getTime())) {
       return NextResponse.json({ error: "Invalid purchase date" }, { status: 400 });
     }
@@ -67,12 +70,22 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       const validProducts = await prisma.product.count({ where: { id: { in: productIds }, adminId: access.user.workspaceId } });
       if (validProducts !== productIds.length) return NextResponse.json({ error: "One or more selected products are invalid for this workspace" }, { status: 400 });
     }
-    const existing = await prisma.purchase.findFirst({ where: { id: parsedId, adminId: access.user.workspaceId }, select: { id: true } });
+    const existing = await prisma.purchase.findFirst({
+      where: { id: parsedId, adminId: access.user.workspaceId },
+      select: { id: true, companyId: true, logoUrl: true, signatureUrl: true, signatureWidth: true, signatureHeight: true },
+    });
     if (!existing) return NextResponse.json({ error: "Purchase not found" }, { status: 404 });
+    const companyChanged = (company?.id ?? null) !== existing.companyId;
     const updated = await prisma.purchase.update({
       where: { id: parsedId },
       data: {
         companyId: companyId || null,
+        ...(companyChanged ? {
+          logoUrl: company?.logoUrl ?? null,
+          signatureUrl: company?.signatureUrl ?? null,
+          signatureWidth: company?.signatureWidth ?? null,
+          signatureHeight: company?.signatureHeight ?? null,
+        } : {}),
         gstNo: gstNo || null,
         partyName,
         invoiceNo,

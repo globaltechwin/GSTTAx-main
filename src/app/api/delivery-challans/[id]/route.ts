@@ -43,11 +43,55 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     if (items.some((item: any) => !clean(item.description) || !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0)) {
       return NextResponse.json({ error: "Every item needs a description and a quantity greater than zero" }, { status: 400 });
     }
+    const rawCompanyId = body.companyId;
+    const companyId = rawCompanyId === null || rawCompanyId === undefined || rawCompanyId === ""
+      ? null
+      : Number(rawCompanyId);
+    if (companyId !== null && (!Number.isSafeInteger(companyId) || companyId < 1)) {
+      return NextResponse.json({ error: "Invalid company selection" }, { status: 400 });
+    }
+    const company = companyId
+      ? await prisma.company.findFirst({
+          where: { id: companyId, ...workspaceWhere(access.user) },
+          select: {
+            id: true,
+            name: true,
+            address: true,
+            gstNo: true,
+            phone: true,
+            logoUrl: true,
+            signatureUrl: true,
+            signatureWidth: true,
+            signatureHeight: true,
+            bankName: true,
+            bankHolderName: true,
+            bankAccountNumber: true,
+            bankIfscCode: true,
+            bankBranchName: true,
+          },
+        })
+      : null;
+    if (companyId && !company) {
+      return NextResponse.json({ error: "Selected company is unavailable in this workspace" }, { status: 400 });
+    }
+    const companyChanged = (company?.id ?? null) !== existing.companyId;
     const updated = await prisma.$transaction(async (tx) => {
       await tx.deliveryChallanItem.deleteMany({ where: { deliveryChallanId: existing.id } });
       return tx.deliveryChallan.update({ where: { id: existing.id }, data: {
         challanNumber: requestedNumber, challanDate: dateValue(body.challanDate)!, deliveryDate: dateValue(body.deliveryDate),
-        companyName: clean(body.companyName), companyAddress: clean(body.companyAddress) || null, companyGstin: clean(body.companyGstin) || null, companyPhone: clean(body.companyPhone) || null,
+        companyId: company?.id ?? null,
+        companyName: company?.name || clean(body.companyName), companyAddress: company?.address || clean(body.companyAddress) || null, companyGstin: company?.gstNo || clean(body.companyGstin) || null, companyPhone: company?.phone || clean(body.companyPhone) || null,
+        ...(companyChanged ? {
+          logoUrl: company?.logoUrl ?? null,
+          signatureUrl: company?.signatureUrl ?? null,
+          signatureWidth: company?.signatureWidth ?? null,
+          signatureHeight: company?.signatureHeight ?? null,
+          bankName: company?.bankName ?? null,
+          bankHolderName: company?.bankHolderName ?? null,
+          bankAccountNumber: company?.bankAccountNumber ?? null,
+          bankIfscCode: company?.bankIfscCode ?? null,
+          bankBranchName: company?.bankBranchName ?? null,
+        } : {}),
         recipientName: clean(body.recipientName), recipientAddress: clean(body.recipientAddress) || null, recipientGstin: clean(body.recipientGstin) || null, recipientState: clean(body.recipientState) || null,
         poNumber: clean(body.poNumber) || null, poDate: dateValue(body.poDate), currency: clean(body.currency) || "INR", stateOfSupply: clean(body.stateOfSupply) || null,
         vehicleNumber: clean(body.vehicleNumber) || null, transporterName: clean(body.transporterName) || null, reason: clean(body.reason) || null, remarks: clean(body.remarks) || null,
@@ -64,7 +108,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 }
 
 export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const access = await requireApiAccess(request, "delivery-challans", "delete");
+  const access = await requireApiAccess(request, "delivery-challans", "delete", true);
   if (access instanceof NextResponse) return access;
   const { id } = await context.params;
   const record = await prisma.deliveryChallan.findFirst({ where: { id: Number(id), ...workspaceWhere(access.user) } });

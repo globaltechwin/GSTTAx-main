@@ -71,10 +71,13 @@ export async function POST(request: NextRequest) {
     }
     const { companyId, gstNo, partyName, invoiceNo, invoiceDate, state, rate, taxableValue, igst, cgst, sgst, items } =
       parsed.data;
-    if (companyId) {
-      const company = await prisma.company.findFirst({ where: { id: companyId, adminId: access.user.workspaceId, status: "active" }, select: { id: true } });
-      if (!company) return NextResponse.json({ error: "Selected company is invalid for this workspace" }, { status: 400 });
-    }
+    const company = companyId
+      ? await prisma.company.findFirst({
+          where: { id: companyId, adminId: access.user.workspaceId, status: "active" },
+          select: { id: true, logoUrl: true, signatureUrl: true, signatureWidth: true, signatureHeight: true },
+        })
+      : null;
+    if (companyId && !company) return NextResponse.json({ error: "Selected company is invalid for this workspace" }, { status: 400 });
     if (Number.isNaN(new Date(invoiceDate).getTime())) {
       return NextResponse.json({ error: "Invalid purchase date" }, { status: 400 });
     }
@@ -95,6 +98,10 @@ export async function POST(request: NextRequest) {
       data: {
         adminId: access.user.workspaceId!,
         companyId: companyId || null,
+        logoUrl: company?.logoUrl ?? null,
+        signatureUrl: company?.signatureUrl ?? null,
+        signatureWidth: company?.signatureWidth ?? null,
+        signatureHeight: company?.signatureHeight ?? null,
         gstNo: gstNo || null,
         partyName,
         invoiceNo,

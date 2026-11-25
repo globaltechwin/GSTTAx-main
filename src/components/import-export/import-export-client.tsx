@@ -23,6 +23,8 @@ import {
   FileJson,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import * as XLSX from "xlsx";
+import Papa from "papaparse";
 import {
   useReactTable,
   getCoreRowModel,
@@ -51,9 +53,14 @@ interface HistoryRecord {
 }
 
 const modules = [
-  { id: "companies", label: "Companies", icon: FileText },
-  { id: "to-companies", label: "To Companies", icon: FileText },
+  { id: "companies", label: "Company Details", icon: FileText },
+  { id: "to-companies", label: "Customers", icon: FileText },
+  { id: "vendors", label: "Vendors", icon: FileText },
+  { id: "products", label: "Products", icon: FileText },
   { id: "invoices", label: "Invoices", icon: FileText },
+  { id: "delivery-challans", label: "Delivery Challans", icon: FileText },
+  { id: "purchase-orders", label: "Purchase Orders", icon: FileText },
+  { id: "purchases", label: "Purchased Invoices", icon: FileText },
   { id: "referrals", label: "Referrals", icon: FileText },
 ];
 
@@ -107,6 +114,9 @@ export function ImportExportClient() {
     skipped: number;
     failed: number;
   } | null>(null);
+  const [previewHeaders, setPreviewHeaders] = useState<string[]>([]);
+  const [previewRows, setPreviewRows] = useState<Record<string, unknown>[]>([]);
+  const [columnMapping, setColumnMapping] = useState<Record<string, string>>({});
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Export state
@@ -224,7 +234,7 @@ export function ImportExportClient() {
     if (file) validateAndSetFile(file);
   }, []);
 
-  const validateAndSetFile = (file: File) => {
+  const validateAndSetFile = async (file: File) => {
     const validTypes = [".csv", ".xlsx", ".xls", ".json"];
     const ext = "." + file.name.split(".").pop()?.toLowerCase();
     if (!validTypes.includes(ext)) {
@@ -241,6 +251,43 @@ export function ImportExportClient() {
     setImportNote("");
     setImportStatus("idle");
     setImportResult(null);
+    setPreviewHeaders([]);
+    setPreviewRows([]);
+    setColumnMapping({});
+    try {
+      const ext = "." + file.name.split(".").pop()?.toLowerCase();
+      let rows: Record<string, unknown>[] = [];
+      if (ext === ".csv") {
+        rows = Papa.parse(await file.text(), { header: true, skipEmptyLines: true }).data as Record<string, unknown>[];
+      } else if (ext === ".xlsx" || ext === ".xls") {
+        const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        rows = sheet ? XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" }) : [];
+      }
+      const headers = rows.length ? Object.keys(rows[0]) : [];
+      setPreviewHeaders(headers);
+      setPreviewRows(rows.slice(0, 5));
+      const defaults: Record<string, string> = {};
+      headers.forEach((header) => {
+        const normalized = header.toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (normalized.includes("purchasegst")) defaults[header] = "purchaseGstRate";
+        else if (normalized.includes("salesgst")) defaults[header] = "salesGstRate";
+        else if (normalized.includes("purchase") && normalized.includes("name")) defaults[header] = "partyName";
+        else if (normalized.includes("vendorname")) defaults[header] = "vendorName";
+        else if (normalized.includes("productname")) defaults[header] = "name";
+        else if (normalized.includes("category")) defaults[header] = "category";
+        else if (normalized.includes("hsn")) defaults[header] = "hsnCode";
+        else if (normalized.includes("sku")) defaults[header] = "sku";
+        else if (normalized.includes("gst")) defaults[header] = "salesGstRate";
+        else if (normalized.includes("invoiceno")) defaults[header] = "invoiceNo";
+        else if (normalized.includes("ponumber")) defaults[header] = "poNumber";
+        else if (normalized === "name") defaults[header] = "name";
+      });
+      setColumnMapping(defaults);
+    } catch {
+      setImportNote("Unable to preview the selected file.");
+      setImportStatus("error");
+    }
   };
 
   const handleImportSubmit = async () => {
@@ -252,6 +299,7 @@ export function ImportExportClient() {
       const formData = new FormData();
       formData.append("file", importFile);
       formData.append("module", importModule);
+      formData.append("mapping", JSON.stringify(columnMapping));
 
       const res = await fetch("/api/import", { method: "POST", body: formData });
 
@@ -608,6 +656,34 @@ export function ImportExportClient() {
               />
             </div>
 
+            {previewHeaders.length > 0 && (
+              <div className="space-y-3 rounded-xl border border-border/70 p-3">
+                <div>
+                  <p className="text-sm font-semibold">File preview and column mapping</p>
+                  <p className="text-muted-foreground mt-0.5 text-xs">Review the first rows and map spreadsheet columns to GSTTax fields.</p>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {previewHeaders.map((header) => (
+                    <label key={header} className="grid gap-1 text-xs">
+                      <span className="text-muted-foreground">{header}</span>
+                      <input
+                        value={columnMapping[header] || ""}
+                        onChange={(e) => setColumnMapping((current) => ({ ...current, [header]: e.target.value }))}
+                        placeholder="Database field"
+                        className="h-9 rounded-lg border border-border bg-background px-3 text-sm"
+                      />
+                    </label>
+                  ))}
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[520px] text-xs">
+                    <thead><tr>{previewHeaders.map((header) => <th key={header} className="border-b px-2 py-2 text-left">{header}</th>)}</tr></thead>
+                    <tbody>{previewRows.map((row, index) => <tr key={index} className="border-b">{previewHeaders.map((header) => <td key={header} className="max-w-44 px-2 py-2">{String(row[header] ?? "")}</td>)}</tr>)}</tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             {importStatus === "uploading" && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
@@ -688,6 +764,9 @@ export function ImportExportClient() {
                     setImportStatus("idle");
                     setImportNote("");
                     setImportResult(null);
+                    setPreviewHeaders([]);
+                    setPreviewRows([]);
+                    setColumnMapping({});
                   }}
                   className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm transition-colors"
                 >

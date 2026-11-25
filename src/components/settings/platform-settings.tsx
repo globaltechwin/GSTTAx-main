@@ -37,6 +37,10 @@ const categories: { key: Section; label: string; icon: typeof Settings; descript
     { key: "defaultNotes", label: "Default billing note", type: "textarea", defaultValue: "" },
   ]},
   { key: "invoice", label: "Document Numbering", icon: FileText, description: "Configure separate numbering formats and permissions for Invoice, Proforma Invoice, Delivery Challan and Purchase Order for every user in this Admin workspace.", fields: [
+    { key: "invoiceCreationEnabled", label: "Allow invoice creation", type: "toggle", defaultValue: "true", help: "Controls whether authorized users can open and submit the Invoice creation form." },
+    { key: "proformaCreationEnabled", label: "Allow Proforma Invoice creation", type: "toggle", defaultValue: "true", help: "Controls whether authorized users can open and submit the Proforma Invoice creation form." },
+    { key: "deliveryChallanCreationEnabled", label: "Allow Delivery Challan creation", type: "toggle", defaultValue: "true", help: "Controls whether authorized users can open and submit the Delivery Challan creation form." },
+    { key: "purchaseOrderCreationEnabled", label: "Allow Purchase Order creation", type: "toggle", defaultValue: "true", help: "Controls whether authorized users can open and submit the Purchase Order creation form." },
     { key: "invoiceNumberEnabled", label: "Automatic invoice numbering", type: "toggle", defaultValue: "true", help: "When disabled, users must enter invoice numbers manually." },
     { key: "invoiceNumberPrefix", label: "Invoice prefix", defaultValue: "IN", help: "Example: IN, INV or GST." },
     { key: "invoiceNumberFormat", label: "Number format", defaultValue: "{prefix}-{number}/{FY}", help: "Use {prefix}, {number} and {FY}. Example: {prefix}-{number}/{FY}. Keep the full format within 50 characters." },

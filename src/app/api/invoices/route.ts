@@ -4,7 +4,7 @@ import { canPerform } from "@/lib/permissions";
 import { calculateInvoiceAmounts } from "@/lib/invoice-math";
 import { prisma } from "@/lib/db";
 import { invoiceSchema, normalizeInvoicePayload } from "@/lib/validations";
-import { allocateDocumentNumber, getDocumentNumberingConfig } from "@/lib/document-numbering";
+import { allocateDocumentNumber, getDocumentNumberingConfig, isDocumentCreationEnabled } from "@/lib/document-numbering";
 
 function optionalId(value: unknown): number | null | undefined {
   if (value === null || value === undefined || value === "") return null;
@@ -182,7 +182,11 @@ export async function POST(request: NextRequest) {
 
     const workspaceId = access.user.workspaceId!;
     const invoiceSetting = await prisma.workspaceSetting.findUnique({ where: { adminId_key: { adminId: workspaceId, key: "invoice" } }, select: { value: true } });
-    const documentNumbering = getDocumentNumberingConfig(invoiceSetting?.value, documentType === "PROFORMA" ? "PROFORMA" : "TAX_INVOICE");
+    const documentTypeConfig = documentType === "PROFORMA" ? "PROFORMA" : "TAX_INVOICE";
+    if (!isDocumentCreationEnabled(invoiceSetting?.value, documentTypeConfig)) {
+      return NextResponse.json({ error: `${documentType === "PROFORMA" ? "Proforma Invoice" : "Invoice"} creation is disabled by the Admin` }, { status: 403 });
+    }
+    const documentNumbering = getDocumentNumberingConfig(invoiceSetting?.value, documentTypeConfig);
     const requestedInvoiceNo = typeof invoiceNo === "string" ? invoiceNo.trim() : "";
     const manualNumberOverride = parsed.data.manualNumberOverride === true;
     if (!documentNumbering.enabled && !requestedInvoiceNo) {

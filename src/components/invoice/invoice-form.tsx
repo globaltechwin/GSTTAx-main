@@ -41,6 +41,9 @@ interface FullCompany {
   bankBranchName: string | null;
   website: string | null;
   logoUrl?: string | null;
+  signatureUrl?: string | null;
+  signatureWidth?: number | null;
+  signatureHeight?: number | null;
 }
 
 interface DropdownData {
@@ -186,9 +189,9 @@ export function InvoiceForm({ invoiceId, documentType = "TAX_INVOICE" }: { invoi
 
   const [reverseCharge, setReverseCharge] = useState(false);
   const [challanNo, setChallanNo] = useState("");
-  const [transportMode, setTransportMode] = useState("Road");
+  const [transportMode, setTransportMode] = useState("");
   const [vehicleNo, setVehicleNo] = useState("");
-  const [dateOfSupply, setDateOfSupply] = useState(todayStr());
+  const [dateOfSupply, setDateOfSupply] = useState("");
   const [placeOfSupply, setPlaceOfSupply] = useState("");
 
   const [bankHolderName, setBankHolderName] = useState("");
@@ -226,9 +229,13 @@ export function InvoiceForm({ invoiceId, documentType = "TAX_INVOICE" }: { invoi
     let cancelled = false;
     fetch("/api/dropdown-data")
       .then(async (response) => {
-        if (response.ok && !cancelled) setDropdownData(await response.json());
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Unable to load invoice options");
+        if (!cancelled) setDropdownData(result);
       })
-      .catch(() => undefined)
+      .catch((error: unknown) => {
+        if (!cancelled) setSubmitError(error instanceof Error ? error.message : "Unable to load invoice options");
+      })
       .finally(() => { if (!cancelled) setDropdownLoading(false); });
     return () => { cancelled = true; };
   }, []);
@@ -239,15 +246,19 @@ export function InvoiceForm({ invoiceId, documentType = "TAX_INVOICE" }: { invoi
     const query = new URLSearchParams({ documentType, date: invoiceDate });
     fetch(`/api/document-numbers/next?${query.toString()}`)
       .then(async (response) => {
-        if (!response.ok || cancelled) return;
-        const numbering = await response.json();
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Unable to preview document number");
+        if (cancelled) return;
+        const numbering = result;
         if (cancelled) return;
         setAutomaticInvoiceNo(numbering.automatic !== false);
         setAllowManualInvoiceNo(numbering.allowManualOverride === true);
         setManualInvoiceNoEdited(false);
         setInvoiceNo(numbering.automatic === false ? "" : (numbering.nextNumber || numbering.nextInvoiceNo || ""));
       })
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        if (!cancelled) setSubmitError(error instanceof Error ? error.message : "Unable to preview document number");
+      });
     return () => { cancelled = true; };
   }, [documentType, invoiceDate, isEdit]);
 
@@ -274,9 +285,9 @@ export function InvoiceForm({ invoiceId, documentType = "TAX_INVOICE" }: { invoi
         setTaxTypeManuallySet(true);
         setReverseCharge(inv.reverseCharge ?? false);
         setChallanNo(inv.challanNo || "");
-        setTransportMode(inv.transportMode || "Road");
+        setTransportMode(inv.transportMode || "");
         setVehicleNo(inv.vehicleNo || "");
-        setDateOfSupply(inv.dateOfSupply ? inv.dateOfSupply.split("T")[0] : todayStr());
+        setDateOfSupply(inv.dateOfSupply ? inv.dateOfSupply.split("T")[0] : "");
         setPlaceOfSupply(inv.placeOfSupply || "");
         setBankHolderName(inv.bankHolderName || "");
         setBankAccountNumber(inv.bankAccountNumber || "");
@@ -337,6 +348,17 @@ export function InvoiceForm({ invoiceId, documentType = "TAX_INVOICE" }: { invoi
   );
 
   useEffect(() => { if (companyId) setLogoUrl(selectedCompany?.logoUrl || null); }, [companyId, selectedCompany?.logoUrl]);
+
+  const handleCompanyChange = (nextCompanyId: string) => {
+    const company = dropdownData.companies.find((item) => item.id === Number(nextCompanyId));
+    setCompanyId(nextCompanyId);
+    setLogoUrl(company?.logoUrl || null);
+    setBankName(company?.bankName || "");
+    setBankHolderName(company?.bankHolderName || "");
+    setBankAccountNumber(company?.bankAccountNumber || "");
+    setBankIfscCode(company?.bankIfscCode || "");
+    setBankBranchName(company?.bankBranchName || "");
+  };
 
   const selectedToCompany = useMemo(
     () => dropdownData.toCompanies.find((c) => c.id === Number(toCompanyId)),
@@ -427,7 +449,7 @@ export function InvoiceForm({ invoiceId, documentType = "TAX_INVOICE" }: { invoi
   };
 
   const applyProductToInvoiceItem = (id: number, product: WorkspaceProduct) => {
-    const productRate = Number(product.gstRate) || 0;
+    const productRate = Number(product.salesGstRate ?? product.gstRate) || 0;
     const rate = taxPercentageManuallySet
       ? (effectiveTaxType === "IGST" ? Number(igstRate) || 0 : (Number(cgstRate) || 0) + (Number(sgstRate) || 0))
       : productRate;
@@ -703,7 +725,7 @@ export function InvoiceForm({ invoiceId, documentType = "TAX_INVOICE" }: { invoi
                 <select
                   id="companyId"
                   value={companyId}
-                  onChange={(e) => setCompanyId(e.target.value)}
+                  onChange={(e) => handleCompanyChange(e.target.value)}
                   className="border-border/60 bg-card focus:ring-primary/20 h-10 w-full appearance-none rounded-lg border py-2 pr-8 pl-3 text-sm focus:ring-2 focus:outline-none"
                 >
                   <option value="">{dropdownLoading ? "Loading..." : "Select Company"}</option>
@@ -720,6 +742,22 @@ export function InvoiceForm({ invoiceId, documentType = "TAX_INVOICE" }: { invoi
                   State: {selectedCompany.state}
                   {selectedCompany.stateCode && ` (${selectedCompany.stateCode})`}
                 </p>
+              )}
+              {selectedCompany && (
+                <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3" aria-label="Selected company logo and signature">
+                  {logoUrl ? <img src={logoUrl} alt={`${selectedCompany.name} logo`} className="max-h-14 max-w-28 object-contain" /> : <span className="text-muted-foreground text-xs">No company logo</span>}
+                  {selectedCompany.signatureUrl ? (
+                    <img
+                      src={selectedCompany.signatureUrl}
+                      alt={`${selectedCompany.name} authorised signature`}
+                      style={{
+                        width: `${Math.max(60, Math.min(320, selectedCompany.signatureWidth || 160))}px`,
+                        height: `${Math.max(25, Math.min(140, selectedCompany.signatureHeight || 60))}px`,
+                        objectFit: "contain",
+                      }}
+                    />
+                  ) : <span className="text-muted-foreground text-xs">No digital signature</span>}
+                </div>
               )}
             </div>
 
@@ -1001,6 +1039,7 @@ export function InvoiceForm({ invoiceId, documentType = "TAX_INVOICE" }: { invoi
                   onChange={(e) => setTransportMode(e.target.value)}
                   className="border-border/60 bg-card focus:ring-primary/20 h-10 w-full appearance-none rounded-lg border py-2 pr-8 pl-3 text-sm focus:ring-2 focus:outline-none"
                 >
+                  <option value="">Select transport mode</option>
                   <option value="Road">Road</option>
                   <option value="Rail">Rail</option>
                   <option value="Air">Air</option>

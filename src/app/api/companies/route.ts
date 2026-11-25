@@ -68,10 +68,21 @@ export async function POST(request: NextRequest) {
   if (access instanceof NextResponse) return access;
   try {
     const body = await request.json();
-    const { name, gstNo, state, stateCode, email, date, status, ssiNo, panNo, phone, esiNo, address, epfNo, logoUrl, signatureUrl, signatureWidth, signatureHeight } = body;
+    const { name, gstNo, state, stateCode, bankName, bankHolderName, bankAccountNumber, bankIfscCode, bankBranchName, email, date, status, ssiNo, panNo, phone, esiNo, address, epfNo, logoUrl, signatureUrl, signatureWidth, signatureHeight } = body;
 
     if (!name || !date) {
       return NextResponse.json({ error: "Name and date are required" }, { status: 400 });
+    }
+    const isValidBankField = (value: unknown, maxLength: number) =>
+      value === undefined || value === null || (typeof value === "string" && value.length <= maxLength);
+    if (
+      !isValidBankField(bankName, 100) ||
+      !isValidBankField(bankHolderName, 100) ||
+      !isValidBankField(bankAccountNumber, 30) ||
+      !isValidBankField(bankIfscCode, 20) ||
+      !isValidBankField(bankBranchName, 100)
+    ) {
+      return NextResponse.json({ error: "One or more bank details exceed the allowed length" }, { status: 400 });
     }
 
     const company = await prisma.company.create({
@@ -90,6 +101,11 @@ export async function POST(request: NextRequest) {
         esiNo: esiNo || null,
         address: address || null,
         epfNo: epfNo || null,
+        bankName: typeof bankName === "string" ? bankName.trim() || null : null,
+        bankHolderName: typeof bankHolderName === "string" ? bankHolderName.trim() || null : null,
+        bankAccountNumber: typeof bankAccountNumber === "string" ? bankAccountNumber.trim() || null : null,
+        bankIfscCode: typeof bankIfscCode === "string" ? bankIfscCode.trim() || null : null,
+        bankBranchName: typeof bankBranchName === "string" ? bankBranchName.trim() || null : null,
         logoUrl: typeof logoUrl === "string" ? logoUrl : null,
         signatureUrl: typeof signatureUrl === "string" ? signatureUrl : null,
         signatureWidth: Number.isInteger(Number(signatureWidth)) ? Math.min(600, Math.max(40, Number(signatureWidth))) : 160,
