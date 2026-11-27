@@ -252,19 +252,10 @@ export function InvoiceTemplate({ invoice }: InvoiceTemplateProps) {
   };
 
   const termsList = useMemo(() => {
-    if (invoice.termsAndConditions) {
-      return invoice.termsAndConditions
-        .split(/\r?\n/)
-        .map((t) => t.trim())
-        .filter((t) => t.length > 0);
-    }
-    return [
-      "This is an electronically generated document.",
-      "All disputes are subject to Chennai jurisdiction",
-      "Warranty and claims of the products will be covered by respective",
-      "Manufacturer/ service centers as per their terms and conditions",
-      "Goods sold as bill prices are approved from customer end",
-    ];
+    return invoice.termsAndConditions
+      ?.split(/\r?\n/)
+      .map((term) => term.trim())
+      .filter((term) => term.length > 0) ?? [];
   }, [invoice.termsAndConditions]);
 
   const taxType = invoice.taxType;
@@ -2019,23 +2010,26 @@ export function InvoiceTemplate({ invoice }: InvoiceTemplateProps) {
                 padding: "6px 8px",
                 borderRight: S.border,
                 verticalAlign: "top",
+                overflowWrap: "anywhere",
               }}
             >
-              <div style={{ fontWeight: "bold", fontSize: "11px", marginBottom: "4px" }}>
-                Terms And Conditions
-              </div>
-              <ol
-                style={{
-                  margin: "0",
-                  paddingLeft: "18px",
-                  fontSize: "9px",
-                  lineHeight: "1.5",
-                }}
-              >
-                {termsList.map((term, idx) => (
-                  <li key={idx}>{term}</li>
-                ))}
-              </ol>
+              {termsList.length > 0 && <>
+                <div style={{ fontWeight: "bold", fontSize: "11px", marginBottom: "4px" }}>
+                  Terms And Conditions
+                </div>
+                <ol
+                  style={{
+                    margin: "0",
+                    paddingLeft: "18px",
+                    fontSize: "9px",
+                    lineHeight: "1.5",
+                  }}
+                >
+                  {termsList.map((term, idx) => (
+                    <li key={idx}>{term}</li>
+                  ))}
+                </ol>
+              </>}
             </td>
             <td
               style={{

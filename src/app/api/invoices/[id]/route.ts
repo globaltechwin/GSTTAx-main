@@ -163,7 +163,6 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       shipToEmail,
       shipToState,
       shipToStateCode,
-      termsAndConditions,
       logoUrl,
       phone,
       items,
@@ -180,6 +179,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         signatureUrl: true,
         signatureWidth: true,
         signatureHeight: true,
+        termsAndConditions: true,
       },
     });
     if (!existing) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
@@ -309,7 +309,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         shipToEmail: shipToEmail || null,
         shipToState: shipToState || null,
         shipToStateCode: shipToStateCode || null,
-        termsAndConditions: termsAndConditions || null,
+        termsAndConditions: existing.termsAndConditions,
         logoUrl: logoUrl || null,
         signatureUrl: companyChanged ? selectedCompany?.signatureUrl ?? null : existing.signatureUrl,
         signatureWidth: companyChanged ? selectedCompany?.signatureWidth ?? null : existing.signatureWidth,

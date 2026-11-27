@@ -80,7 +80,24 @@ export async function POST(request: NextRequest) {
     const recipient = body.recipientId ? await prisma.toCompany.findFirst({ where: { id: Number(body.recipientId), adminId } }) : null;
     if (body.companyId && !company) return NextResponse.json({ error: "Selected company was not found in this workspace" }, { status: 400 });
     if (body.recipientId && !recipient) return NextResponse.json({ error: "Selected recipient was not found in this workspace" }, { status: 400 });
-    const settings = await prisma.workspaceSetting.findUnique({ where: { adminId_key: { adminId, key: "invoice" } }, select: { value: true } });
+    const [settings, centralTermsSetting] = await Promise.all([
+      prisma.workspaceSetting.findUnique({ where: { adminId_key: { adminId, key: "invoice" } }, select: { value: true } }),
+      prisma.workspaceSetting.findUnique({ where: { adminId_key: { adminId, key: "terms-and-conditions" } }, select: { value: true } }),
+    ]);
+    const centralTermsValue = centralTermsSetting?.value;
+    const centralTerms = centralTermsValue && typeof centralTermsValue === "object" && !Array.isArray(centralTermsValue)
+      ? (centralTermsValue as Record<string, unknown>).content
+      : undefined;
+    if (centralTermsSetting && typeof centralTerms !== "string") {
+      return NextResponse.json({ error: "Saved Terms & Conditions setting is invalid" }, { status: 500 });
+    }
+    const legacyInvoiceSettings = settings?.value;
+    const legacyTerms = legacyInvoiceSettings && typeof legacyInvoiceSettings === "object" && !Array.isArray(legacyInvoiceSettings)
+      ? (legacyInvoiceSettings as Record<string, unknown>).invoiceTerms
+      : undefined;
+    const termsAndConditionsSnapshot = centralTermsSetting
+      ? (centralTerms as string || null)
+      : (typeof legacyTerms === "string" ? legacyTerms.trim() || null : null);
     if (!isDocumentCreationEnabled(settings?.value, "DELIVERY_CHALLAN")) {
       return NextResponse.json({ error: "Delivery Challan creation is disabled by the Admin" }, { status: 403 });
     }
@@ -107,6 +124,7 @@ export async function POST(request: NextRequest) {
       bankAccountNumber: company?.bankAccountNumber ?? null,
       bankIfscCode: company?.bankIfscCode ?? null,
       bankBranchName: company?.bankBranchName ?? null,
+      termsAndConditions: termsAndConditionsSnapshot,
       recipientId: recipient?.id ?? null, recipientName: recipient?.name || recipientName,
       recipientAddress: recipient?.address || clean(body.recipientAddress) || null,
       recipientGstin: recipient?.gstNo || clean(body.recipientGstin) || null,

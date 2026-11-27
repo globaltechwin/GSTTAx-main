@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { ProductAutocomplete, type WorkspaceProduct } from "@/components/product/product-autocomplete";
+import { TermsAndConditionsViewer } from "@/components/terms-and-conditions/terms-and-conditions-viewer";
 import { updateDocumentNumberFinancialYear } from "@/lib/invoice-numbering";
 
 interface FullCompany {
@@ -63,14 +64,6 @@ interface DropdownData {
 function todayStr(): string {
   return new Date().toISOString().split("T")[0];
 }
-
-export const DEFAULT_TERMS_TEXT = [
-  "This is an electronically generated document.",
-  "All disputes are subject to Chennai jurisdiction",
-  "Warranty and claims of the products will be covered by respective",
-  "Manufacturer/ service centers as per their terms and conditions",
-  "Goods sold as bill prices are approved from customer end",
-].join("\n");
 
 function formatIndianCurrency(amount: number): string {
   return Number(amount).toLocaleString("en-IN", {
@@ -214,7 +207,7 @@ export function InvoiceForm({ invoiceId, documentType = "TAX_INVOICE" }: { invoi
   const [shipToState, setShipToState] = useState("");
   const [shipToStateCode, setShipToStateCode] = useState("");
 
-  const [termsAndConditions, setTermsAndConditions] = useState(DEFAULT_TERMS_TEXT);
+  const [termsAndConditions, setTermsAndConditions] = useState("");
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [phone, setPhone] = useState("");
 
@@ -263,6 +256,31 @@ export function InvoiceForm({ invoiceId, documentType = "TAX_INVOICE" }: { invoi
   }, [documentType, invoiceDate, isEdit]);
 
   useEffect(() => {
+    if (isEdit) return;
+    let cancelled = false;
+    fetch("/api/terms-and-conditions", { cache: "no-store" })
+      .then(async (response) => {
+        const result: unknown = await response.json();
+        if (!response.ok) {
+          throw new Error(result && typeof result === "object" && "error" in result
+            ? String(result.error)
+            : "Unable to load Terms & Conditions");
+        }
+        if (result && typeof result === "object" && "content" in result) {
+          const content = result.content;
+          if (content !== null && typeof content !== "string") {
+            throw new Error("The saved Terms & Conditions response is invalid");
+          }
+          if (!cancelled) setTermsAndConditions(typeof content === "string" ? content : "");
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) setSubmitError(error instanceof Error ? error.message : "Unable to load Terms & Conditions");
+      });
+    return () => { cancelled = true; };
+  }, [isEdit]);
+
+  useEffect(() => {
     if (!isEdit || !invoiceId) return;
     let cancelled = false;
     async function loadInvoice() {
@@ -306,7 +324,7 @@ export function InvoiceForm({ invoiceId, documentType = "TAX_INVOICE" }: { invoi
         setShipToEmail(inv.shipToEmail || "");
         setShipToState(inv.shipToState || "");
         setShipToStateCode(inv.shipToStateCode || "");
-        setTermsAndConditions(inv.termsAndConditions || DEFAULT_TERMS_TEXT);
+        setTermsAndConditions(inv.termsAndConditions || "");
         setLogoUrl(inv.logoUrl || null);
         setDiscountAmount(Number(inv.discountAmount || 0));
         setRoundOffAmount(Number(inv.roundOff || 0));
@@ -1032,21 +1050,12 @@ export function InvoiceForm({ invoiceId, documentType = "TAX_INVOICE" }: { invoi
               />
             </div>
             <div className="space-y-2">
-              <Label className="text-sm font-medium">Transport Mode</Label>
-              <div className="relative">
-                <select
-                  value={transportMode}
-                  onChange={(e) => setTransportMode(e.target.value)}
-                  className="border-border/60 bg-card focus:ring-primary/20 h-10 w-full appearance-none rounded-lg border py-2 pr-8 pl-3 text-sm focus:ring-2 focus:outline-none"
-                >
-                  <option value="">Select transport mode</option>
-                  <option value="Road">Road</option>
-                  <option value="Rail">Rail</option>
-                  <option value="Air">Air</option>
-                  <option value="Sea">Sea</option>
-                </select>
-                <ChevronDown className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" />
-              </div>
+              <Label className="text-sm font-medium">Delivered Through</Label>
+              <Input
+                value={transportMode}
+                onChange={(e) => setTransportMode(e.target.value)}
+                placeholder="Enter delivery method"
+              />
             </div>
             <div className="space-y-2">
               <Label className="text-sm font-medium">Vehicle No</Label>
@@ -1258,14 +1267,9 @@ export function InvoiceForm({ invoiceId, documentType = "TAX_INVOICE" }: { invoi
       <div className="border-border/60 bg-card rounded-2xl border p-6 shadow-sm">
         <h2 className="text-foreground mb-1 text-lg font-semibold">Terms & Conditions</h2>
         <p className="text-muted-foreground mb-4 text-xs">
-          One condition per line. The defaults are prefilled and can be edited.
+          New documents use the current Admin-defined content. Existing documents retain their saved snapshot.
         </p>
-        <textarea
-          value={termsAndConditions}
-          onChange={(e) => setTermsAndConditions(e.target.value)}
-          rows={6}
-          className="border-border/60 bg-card focus:ring-primary/20 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
-        />
+        <TermsAndConditionsViewer snapshot={isEdit ? termsAndConditions : undefined} />
       </div>
 
       {/* Order Summary */}

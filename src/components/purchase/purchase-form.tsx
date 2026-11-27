@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { ProductAutocomplete, type WorkspaceProduct } from "@/components/product/product-autocomplete";
 import type { PurchaseFormData } from "@/lib/validations";
+import { TermsAndConditionsViewer } from "@/components/terms-and-conditions/terms-and-conditions-viewer";
 import { Plus, Trash2 } from "lucide-react";
 
 interface CompanyOption { id: number; name: string; gstNo?: string | null; panNo?: string | null; phone?: string | null; email?: string | null; address?: string | null; state?: string | null; status?: string; logoUrl?: string | null; signatureUrl?: string | null; signatureWidth?: number | null; signatureHeight?: number | null; }
@@ -16,7 +17,7 @@ const money = (value: number) => `₹${value.toLocaleString("en-IN", { minimumFr
 interface PurchaseFormProps {
   purchase?: {
     id: number; companyId?: number | null; gstNo: string | null; partyName: string; invoiceNo: string; invoiceDate: string | Date; state: string | null;
-    rate: number | string; taxableValue: number | string; igst: number | string; cgst: number | string; sgst: number | string; totalAmount: number | string;
+    rate: number | string; taxableValue: number | string; igst: number | string; cgst: number | string; sgst: number | string; totalAmount: number | string; termsAndConditions?: string | null;
     items?: Array<{ productId?: number | null; description: string; hsn?: string | null; quantity: number | string; unit: string; unitPrice: number | string; gstRate: number | string }>;
   };
   onSubmit: (data: PurchaseFormData) => void;
@@ -93,6 +94,11 @@ export function PurchaseForm({ purchase, onSubmit, onCancel, isLoading }: Purcha
       {selectedCompany.logoUrl ? <img src={selectedCompany.logoUrl} alt={`${selectedCompany.name} logo`} className="max-h-16 max-w-32 object-contain" /> : <p className="text-muted-foreground text-xs">No company logo</p>}
       {selectedCompany.signatureUrl ? <img src={selectedCompany.signatureUrl} alt={`${selectedCompany.name} authorised signature`} style={{ width: `${Math.max(60, Math.min(320, selectedCompany.signatureWidth || 160))}px`, height: `${Math.max(25, Math.min(140, selectedCompany.signatureHeight || 60))}px`, objectFit: "contain" }} /> : <p className="text-muted-foreground text-xs">No digital signature</p>}
     </section>}
+    <section className="space-y-2 rounded-xl border p-4">
+      <h3 className="text-sm font-semibold">Terms &amp; Conditions</h3>
+      <p className="text-muted-foreground text-xs">New documents use the current Admin-defined content. Existing documents retain their saved snapshot.</p>
+      <TermsAndConditionsViewer snapshot={purchase ? purchase.termsAndConditions ?? null : undefined} />
+    </section>
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">Purchased Products</h3><p className="text-muted-foreground text-xs">Select products by Product ID, name or SKU. Product details and purchase rates fill automatically.</p></div><button type="button" onClick={() => setItems(old => [...old, blankLine()])} className="text-primary inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm font-medium"><Plus className="size-4"/> Add product</button></div>
       <div className="flex items-center gap-2"><input id="purchase-interstate" type="checkbox" checked={interState} onChange={e => setInterState(e.target.checked)} className="size-4"/><Label htmlFor="purchase-interstate">Inter-state purchase (IGST)</Label></div>

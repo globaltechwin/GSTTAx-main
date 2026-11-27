@@ -89,6 +89,7 @@ export interface Purchase {
   signatureUrl?: string | null;
   signatureWidth?: number | null;
   signatureHeight?: number | null;
+  termsAndConditions?: string | null;
   company?: { id: number; name: string; stateCode?: string | null; state?: string | null; gstNo?: string | null; panNo?: string | null; phone?: string | null; email?: string | null; address?: string | null; logoUrl?: string | null; signatureUrl?: string | null; signatureWidth?: number | null; signatureHeight?: number | null } | null;
   gstNo: string;
   partyName: string;

@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { useSession } from "@/components/auth/session-provider";
 
 type Section =
-  | "general" | "company" | "billing" | "invoice" | "gst-tax" | "notifications"
+  | "general" | "company" | "billing" | "invoice" | "terms-and-conditions" | "gst-tax" | "notifications"
   | "printing" | "users-roles" | "security" | "backup-restore" | "appearance"
   | "integrations" | "system-preferences";
 type Field = { key: string; label: string; type?: "text" | "number" | "select" | "textarea" | "toggle"; defaultValue: string; options?: { label: string; value: string }[]; help?: string; placeholder?: string };
@@ -66,9 +66,11 @@ const categories: { key: Section; label: string; icon: typeof Settings; descript
     { key: "purchaseOrderNumberPadding", label: "Purchase Order: Number padding", type: "select", defaultValue: "3", options: [{ label: "1 digit", value: "1" }, { label: "2 digits", value: "2" }, { label: "3 digits", value: "3" }, { label: "4 digits", value: "4" }, { label: "5 digits", value: "5" }, { label: "6 digits", value: "6" }] },
     { key: "purchaseOrderAllowManualOverride", label: "Purchase Order: Allow user override", type: "toggle", defaultValue: "false" },
     { key: "invoicePrefix", label: "Legacy invoice prefix (other templates)", defaultValue: "INV-" },
-    { key: "invoiceTerms", label: "Default invoice terms", type: "textarea", defaultValue: "" },
     { key: "invoiceFooter", label: "Invoice footer", type: "textarea", defaultValue: "" },
     { key: "showDueDate", label: "Show due date by default", type: "toggle", defaultValue: "true" },
+  ]},
+  { key: "terms-and-conditions", label: "Terms & Conditions", icon: FileText, description: "Manage the current Terms & Conditions used by new documents in this Admin workspace.", fields: [
+    { key: "termsAndConditions", label: "Terms & Conditions", type: "textarea", defaultValue: "", help: "Up to 5,000 characters. Existing documents keep their saved snapshot when this content changes." },
   ]},
   { key: "gst-tax", label: "GST & Tax", icon: Receipt, description: "Default tax preferences. Transaction tax calculations remain subject to the invoice validation logic.", fields: [
     { key: "defaultGstRate", label: "Default GST rate (%)", type: "select", defaultValue: "18", options: ["0", "5", "12", "18", "28"].map((v) => ({ label: `${v}%`, value: v })) },
@@ -145,7 +147,11 @@ export function PlatformSettings({ scope = "platform" }: { scope?: "platform" | 
   const visibleFields = section === "invoice"
     ? activeCategory.fields.filter((field) => !numberingKeys.test(field.key))
     : activeCategory.fields;
-  const filteredCategories = useMemo(() => categories.filter((category) => (scope !== "workspace" || user?.role === "ADMIN" || category.key !== "invoice") && category.label.toLowerCase().includes(search.toLowerCase())), [search, scope, user?.role]);
+  const filteredCategories = useMemo(() => categories.filter((category) =>
+    (scope !== "workspace" || user?.role === "ADMIN" || (category.key !== "invoice" && category.key !== "terms-and-conditions")) &&
+    (scope !== "platform" || category.key !== "terms-and-conditions") &&
+    category.label.toLowerCase().includes(search.toLowerCase())
+  ), [search, scope, user?.role]);
 
   const loadSettings = useCallback(async () => {
     setLoading(true); setError(null);
@@ -180,18 +186,43 @@ export function PlatformSettings({ scope = "platform" }: { scope?: "platform" | 
 
   const saveSettings = async () => {
     if (!canSave) { setError("You do not have permission to save these settings."); return; }
+    if (section === "terms-and-conditions" && !(values.termsAndConditions ?? "").trim()) {
+      setError("Enter Terms & Conditions or use Clear Terms & Conditions to remove the saved content.");
+      return;
+    }
     setSaving(true); setError(null); setNotice(null);
     try {
       const valuesToSave = scope === "platform" && section === "invoice"
         ? Object.fromEntries(Object.entries(values).filter(([key]) => !/^(invoice|proforma|deliveryChallan|purchaseOrder)(Number|AllowManual)/.test(key)))
         : values;
-      const response = await fetch(endpoint, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ section, values: valuesToSave }) });
+      const response = section === "terms-and-conditions"
+        ? await fetch("/api/terms-and-conditions", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: values.termsAndConditions }) })
+        : await fetch(endpoint, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ section, values: valuesToSave }) });
       const result: unknown = await response.json();
       if (!response.ok) throw new Error(result && typeof result === "object" && "error" in result ? String(result.error) : "Unable to save settings");
       setOriginal((current) => ({ ...current, [section]: { ...values } }));
       setNotice(`${activeCategory.label} settings saved successfully.`);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Unable to save settings");
+    } finally { setSaving(false); }
+  };
+
+  const clearTermsAndConditions = async () => {
+    if (!canSave || scope !== "workspace") {
+      setError("Only the Admin can clear workspace Terms & Conditions.");
+      return;
+    }
+    setSaving(true); setError(null); setNotice(null);
+    try {
+      const response = await fetch("/api/terms-and-conditions", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clear: true }) });
+      const result: unknown = await response.json();
+      if (!response.ok) throw new Error(result && typeof result === "object" && "error" in result ? String(result.error) : "Unable to clear Terms & Conditions");
+      const emptyTerms = { termsAndConditions: "" };
+      setSettings((current) => ({ ...current, "terms-and-conditions": emptyTerms }));
+      setOriginal((current) => ({ ...current, "terms-and-conditions": emptyTerms }));
+      setNotice("Terms & Conditions cleared. New documents will not include a terms snapshot.");
+    } catch (clearError) {
+      setError(clearError instanceof Error ? clearError.message : "Unable to clear Terms & Conditions");
     } finally { setSaving(false); }
   };
 
@@ -228,9 +259,9 @@ export function PlatformSettings({ scope = "platform" }: { scope?: "platform" | 
               <p className="text-muted-foreground text-xs">{`{number}`} is required. `{`{FY}`} is optional and inserts the Indian financial year (e.g. 26-27). `{`{prefix}`} is optional; you can also type your own prefix directly. Use any separators or text.</p>
               <div className="rounded-lg bg-primary/5 px-3 py-2"><span className="text-muted-foreground text-xs">Live preview (next number)</span><p className="text-primary mt-1 font-mono text-lg font-bold">{previewDocumentNumber(values, item.prefix, item.key)}</p></div>
             </div>)}
-          </div>}<div className="grid gap-x-5 gap-y-5 md:grid-cols-2">{visibleFields.map((field) => <div key={field.key} className={field.type === "textarea" ? "md:col-span-2" : ""}><label htmlFor={`setting-${field.key}`} className="text-foreground mb-2 block text-sm font-medium">{field.label}</label>{field.type === "select" ? <select id={`setting-${field.key}`} value={values[field.key] ?? field.defaultValue} onChange={(event) => updateValue(field.key, event.target.value)} className="border-border/60 bg-background focus:ring-primary/20 h-10 w-full rounded-lg border px-3 text-sm focus:ring-2 focus:outline-none">{field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : field.type === "toggle" ? <label className="flex min-h-10 items-center gap-3"><input id={`setting-${field.key}`} type="checkbox" checked={(values[field.key] ?? field.defaultValue) === "true"} onChange={(event) => updateValue(field.key, String(event.target.checked))} className="size-4 accent-blue-700" /><span className="text-muted-foreground text-sm">{(values[field.key] ?? field.defaultValue) === "true" ? "Enabled" : "Disabled"}</span></label> : field.type === "textarea" ? <textarea id={`setting-${field.key}`} value={values[field.key] ?? field.defaultValue} onChange={(event) => updateValue(field.key, event.target.value)} rows={3} maxLength={5000} placeholder={field.placeholder} className="border-border/60 bg-background focus:ring-primary/20 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none" /> : <input id={`setting-${field.key}`} type={field.type === "number" ? "number" : "text"} min={field.type === "number" ? "0" : undefined} value={values[field.key] ?? field.defaultValue} onChange={(event) => updateValue(field.key, event.target.value)} placeholder={field.placeholder} className="border-border/60 bg-background focus:ring-primary/20 h-10 w-full rounded-lg border px-3 text-sm focus:ring-2 focus:outline-none" />}{field.help && <p className="text-muted-foreground mt-1 text-xs">{field.help}</p>}</div>)}</div></>}
+          </div>}          <div className="grid gap-x-5 gap-y-5 md:grid-cols-2">{visibleFields.map((field) => <div key={field.key} className={field.type === "textarea" ? "md:col-span-2" : ""}><label htmlFor={`setting-${field.key}`} className="text-foreground mb-2 block text-sm font-medium">{field.label}</label>{field.type === "select" ? <select id={`setting-${field.key}`} value={values[field.key] ?? field.defaultValue} onChange={(event) => updateValue(field.key, event.target.value)} className="border-border/60 bg-background focus:ring-primary/20 h-10 w-full rounded-lg border px-3 text-sm focus:ring-2 focus:outline-none">{field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : field.type === "toggle" ? <label className="flex min-h-10 items-center gap-3"><input id={`setting-${field.key}`} type="checkbox" checked={(values[field.key] ?? field.defaultValue) === "true"} onChange={(event) => updateValue(field.key, String(event.target.checked))} className="size-4 accent-blue-700" /><span className="text-muted-foreground text-sm">{(values[field.key] ?? field.defaultValue) === "true" ? "Enabled" : "Disabled"}</span></label> : field.type === "textarea" ? <textarea id={`setting-${field.key}`} value={values[field.key] ?? field.defaultValue} onChange={(event) => updateValue(field.key, event.target.value)} rows={section === "terms-and-conditions" ? 8 : 3} maxLength={field.key === "termsAndConditions" ? 5000 : 5000} placeholder={field.placeholder} className="border-border/60 bg-background focus:ring-primary/20 w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:outline-none" /> : <input id={`setting-${field.key}`} type={field.type === "number" ? "number" : "text"} min={field.type === "number" ? "0" : undefined} value={values[field.key] ?? field.defaultValue} onChange={(event) => updateValue(field.key, event.target.value)} placeholder={field.placeholder} className="border-border/60 bg-background focus:ring-primary/20 h-10 w-full rounded-lg border px-3 text-sm focus:ring-2 focus:outline-none" />}{field.help && <p className="text-muted-foreground mt-1 text-xs">{field.help}</p>}</div>)}</div></>}
 
-          <div className="border-border/60 mt-7 flex flex-wrap justify-end gap-3 border-t pt-5"><button type="button" onClick={resetSection} disabled={loading || saving} className="border-border/60 text-muted-foreground hover:bg-muted/50 inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium disabled:opacity-50"><RotateCcw className="size-4" />Discard changes</button><button type="button" onClick={saveSettings} disabled={loading || saving || !canSave} className="btn-gradient text-primary-foreground inline-flex items-center gap-2 rounded-xl px-5 py-2 text-sm font-semibold shadow-sm disabled:opacity-50"><Save className="size-4" />{saving ? "Saving..." : "Save Changes"}</button></div>
+          <div className="border-border/60 mt-7 flex flex-wrap justify-end gap-3 border-t pt-5">{section === "terms-and-conditions" && scope === "workspace" && <button type="button" onClick={clearTermsAndConditions} disabled={loading || saving || !canSave || !(values.termsAndConditions ?? "").trim()} className="border-border/60 text-muted-foreground hover:bg-muted/50 inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium disabled:opacity-50">Clear Terms & Conditions</button>}<button type="button" onClick={resetSection} disabled={loading || saving} className="border-border/60 text-muted-foreground hover:bg-muted/50 inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium disabled:opacity-50"><RotateCcw className="size-4" />Discard changes</button><button type="button" onClick={saveSettings} disabled={loading || saving || !canSave} className="btn-gradient text-primary-foreground inline-flex items-center gap-2 rounded-xl px-5 py-2 text-sm font-semibold shadow-sm disabled:opacity-50"><Save className="size-4" />{saving ? "Saving..." : "Save Changes"}</button></div>
         </section>
       </div>
     </div>

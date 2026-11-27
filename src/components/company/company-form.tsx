@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ChangeEvent } from "react";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
@@ -117,16 +117,10 @@ export function CompanyForm({ company, onSubmit, onCancel, isLoading }: CompanyF
   const signatureWidth = watch("signatureWidth") ?? 160;
   const signatureHeight = watch("signatureHeight") ?? 60;
 
-  const readImage = (
-    event: ChangeEvent<HTMLInputElement>,
-    field: "logoUrl" | "signatureUrl",
-    label: string,
-  ) => {
-    const file = event.target.files?.[0];
+  const readImage = (file: File | undefined, field: "logoUrl" | "signatureUrl", label: string) => {
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) {
       window.alert(`${label} must be 2 MB or smaller`);
-      event.target.value = "";
       return;
     }
     const reader = new FileReader();
@@ -135,8 +129,8 @@ export function CompanyForm({ company, onSubmit, onCancel, isLoading }: CompanyF
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-col">
-      <div className="max-h-[calc(92vh-150px)] space-y-4 overflow-y-auto bg-slate-50/70 px-5 py-5 sm:px-6">
+    <form onSubmit={handleSubmit(onSubmit)} className="flex min-h-0 flex-1 flex-col" noValidate>
+      <div className="flex-1 min-h-0 space-y-4 overflow-y-auto overscroll-contain bg-slate-50/70 px-5 py-5 sm:px-6">
         <section className="rounded-2xl border border-blue-100 bg-white p-4 shadow-sm sm:p-5">
           <SectionHeading icon={Building2} title="Company Details" description="Business registration, contact and account information" />
 
@@ -257,10 +251,15 @@ export function CompanyForm({ company, onSubmit, onCancel, isLoading }: CompanyF
               {logoUrl ? <img src={logoUrl} alt="Company logo preview" className="h-full w-full object-contain" /> : <div className="flex flex-col items-center gap-1 text-slate-400"><ImagePlus className="size-5" /><span className="text-xs">No logo uploaded</span></div>}
             </div>
             <div className="space-y-2">
-              <label htmlFor="companyLogo" className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-violet-300 bg-violet-50 px-3.5 text-xs font-semibold text-violet-700 transition hover:bg-violet-100">
+              <label className="relative inline-flex h-9 cursor-pointer items-center gap-2 overflow-hidden rounded-xl border border-violet-300 bg-violet-50 px-3.5 text-xs font-semibold text-violet-700 transition hover:bg-violet-100">
                 <Upload className="size-3.5" />Choose Logo
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={(event) => {
+                  const input = event.currentTarget;
+                  const image = input.files?.[0];
+                  input.value = "";
+                  readImage(image, "logoUrl", "Logo");
+                }} />
               </label>
-              <input id="companyLogo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="sr-only" onChange={(event) => readImage(event, "logoUrl", "Logo")} />
               <p className="text-xs text-slate-500">PNG, JPG, WEBP or SVG · Maximum 2 MB</p>
               {logoUrl && <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700" onClick={() => setValue("logoUrl", "", { shouldDirty: true })}><Trash2 className="size-3" />Remove logo</button>}
             </div>
@@ -275,8 +274,15 @@ export function CompanyForm({ company, onSubmit, onCancel, isLoading }: CompanyF
             </div>
             <div className="space-y-3">
               <div>
-                <label htmlFor="signatureFile" className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-violet-300 bg-violet-50 px-3.5 text-xs font-semibold text-violet-700 transition hover:bg-violet-100"><Upload className="size-3.5" />Choose Signature</label>
-                <input id="signatureFile" type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(event) => readImage(event, "signatureUrl", "Signature")} />
+                <label className="relative inline-flex h-9 cursor-pointer items-center gap-2 overflow-hidden rounded-xl border border-violet-300 bg-violet-50 px-3.5 text-xs font-semibold text-violet-700 transition hover:bg-violet-100">
+                  <Upload className="size-3.5" />Choose Signature
+                  <input type="file" accept="image/png,image/jpeg,image/webp" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={(event) => {
+                    const input = event.currentTarget;
+                    const image = input.files?.[0];
+                    input.value = "";
+                    readImage(image, "signatureUrl", "Signature");
+                  }} />
+                </label>
                 <p className="mt-1.5 text-xs text-slate-500">Transparent PNG/JPEG/WEBP · Maximum 2 MB</p>
                 {signatureUrl && <button type="button" className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700" onClick={() => setValue("signatureUrl", "", { shouldDirty: true })}><Trash2 className="size-3" />Remove signature</button>}
               </div>

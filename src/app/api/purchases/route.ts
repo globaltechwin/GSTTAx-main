@@ -71,6 +71,25 @@ export async function POST(request: NextRequest) {
     }
     const { companyId, gstNo, partyName, invoiceNo, invoiceDate, state, rate, taxableValue, igst, cgst, sgst, items } =
       parsed.data;
+    const adminId = access.user.workspaceId!;
+    const [centralTermsSetting, invoiceSetting] = await Promise.all([
+      prisma.workspaceSetting.findUnique({ where: { adminId_key: { adminId, key: "terms-and-conditions" } }, select: { value: true } }),
+      prisma.workspaceSetting.findUnique({ where: { adminId_key: { adminId, key: "invoice" } }, select: { value: true } }),
+    ]);
+    const centralTermsValue = centralTermsSetting?.value;
+    const centralTerms = centralTermsValue && typeof centralTermsValue === "object" && !Array.isArray(centralTermsValue)
+      ? (centralTermsValue as Record<string, unknown>).content
+      : undefined;
+    if (centralTermsSetting && typeof centralTerms !== "string") {
+      return NextResponse.json({ error: "Saved Terms & Conditions setting is invalid" }, { status: 500 });
+    }
+    const legacyInvoiceSettings = invoiceSetting?.value;
+    const legacyTerms = legacyInvoiceSettings && typeof legacyInvoiceSettings === "object" && !Array.isArray(legacyInvoiceSettings)
+      ? (legacyInvoiceSettings as Record<string, unknown>).invoiceTerms
+      : undefined;
+    const termsAndConditionsSnapshot = centralTermsSetting
+      ? (centralTerms as string || null)
+      : (typeof legacyTerms === "string" ? legacyTerms.trim() || null : null);
     const company = companyId
       ? await prisma.company.findFirst({
           where: { id: companyId, adminId: access.user.workspaceId, status: "active" },
@@ -102,6 +121,7 @@ export async function POST(request: NextRequest) {
         signatureUrl: company?.signatureUrl ?? null,
         signatureWidth: company?.signatureWidth ?? null,
         signatureHeight: company?.signatureHeight ?? null,
+        termsAndConditions: termsAndConditionsSnapshot,
         gstNo: gstNo || null,
         partyName,
         invoiceNo,

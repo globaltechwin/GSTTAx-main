@@ -1,7 +1,8 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   useReactTable,
   getCoreRowModel,
@@ -87,6 +88,10 @@ export function CompaniesClient() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<number | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuAnchorRef = useRef<{ top: number; right: number; bottom: number; left: number } | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -145,6 +150,68 @@ export function CompaniesClient() {
       return () => document.removeEventListener("click", handleClick);
     }
   }, [openMenuId]);
+
+  useEffect(() => {
+    if (openMenuId === null) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenMenuId(null);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [openMenuId]);
+
+  const positionMenu = useCallback((trigger: HTMLButtonElement, menu: HTMLDivElement) => {
+    const liveRect = trigger.isConnected ? trigger.getBoundingClientRect() : null;
+    const triggerRect = liveRect && liveRect.width > 0 ? liveRect : menuAnchorRef.current;
+    if (!triggerRect) return;
+    const menuRect = menu.getBoundingClientRect();
+    const margin = 8;
+    const gap = 4;
+    const right = triggerRect.right + gap;
+    const leftOfTrigger = triggerRect.left - menuRect.width - gap;
+    const left = right + menuRect.width <= window.innerWidth - margin
+      ? right
+      : leftOfTrigger >= margin
+        ? leftOfTrigger
+        : Math.min(
+            Math.max(margin, triggerRect.right - menuRect.width),
+            Math.max(margin, window.innerWidth - menuRect.width - margin)
+          );
+    const below = triggerRect.bottom + gap;
+    const above = triggerRect.top - menuRect.height - gap;
+    const preferredTop = below + menuRect.height <= window.innerHeight - margin
+      ? below
+      : above >= margin
+        ? above
+        : below;
+    const maxTop = Math.max(margin, window.innerHeight - menuRect.height - margin);
+    const top = Math.min(maxTop, Math.max(margin, preferredTop));
+    setMenuPos((current) => current !== null && current.top === top && current.left === left ? current : { top, left });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (openMenuId === null) return;
+    const updatePosition = () => {
+      const menu = menuRef.current;
+      const trigger = menuTriggerRef.current;
+      if (menu && trigger) positionMenu(trigger, menu);
+    };
+    let frame = window.requestAnimationFrame(() => {
+      updatePosition();
+      frame = window.requestAnimationFrame(updatePosition);
+    });
+    const schedulePositionUpdate = () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(updatePosition);
+    };
+    window.addEventListener("resize", schedulePositionUpdate);
+    document.addEventListener("scroll", schedulePositionUpdate, true);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedulePositionUpdate);
+      document.removeEventListener("scroll", schedulePositionUpdate, true);
+    };
+  }, [openMenuId, positionMenu]);
 
   const handleAdd = async (formData: CompanyFormData) => {
     setActionLoading(true);
@@ -374,7 +441,14 @@ export function CompaniesClient() {
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                setOpenMenuId(openMenuId === company.id ? null : company.id);
+                if (openMenuId === company.id) {
+                  setOpenMenuId(null);
+                } else {
+                  menuTriggerRef.current = e.currentTarget;
+                  menuAnchorRef.current = e.currentTarget.getBoundingClientRect();
+                  setMenuPos(null);
+                  setOpenMenuId(company.id);
+                }
               }}
               className="text-muted-foreground hover:bg-muted/80 hover:text-foreground inline-flex size-8 items-center justify-center rounded-lg transition-colors"
               title="More actions"
@@ -382,7 +456,24 @@ export function CompaniesClient() {
               <MoreHorizontal className="size-4" />
             </button>
             {openMenuId === company.id && (
-              <div className="border-border/60 bg-popover animate-fade-in fixed right-6 z-20 mt-1 w-48 rounded-xl border p-1.5 shadow-xl">
+              typeof document !== "undefined" && createPortal(
+              <div
+                ref={(node) => {
+                  menuRef.current = node;
+                  if (node && menuTriggerRef.current) {
+                    window.requestAnimationFrame(() => positionMenu(menuTriggerRef.current!, node));
+                  }
+                }}
+                onClick={(e) => e.stopPropagation()}
+                className="border-border/60 bg-popover animate-fade-in fixed z-[100] w-48 rounded-xl border p-1.5 shadow-xl"
+                style={{
+                  top: menuPos?.top,
+                  left: menuPos?.left,
+                  visibility: menuPos ? "visible" : "hidden",
+                  maxHeight: "calc(100dvh - 16px)",
+                  overflowY: "auto",
+                }}
+              >
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -433,7 +524,9 @@ export function CompaniesClient() {
                   <Trash2 className="size-4" />
                   Delete
                 </button></>}
-              </div>
+              </div>,
+              document.body
+              )
             )}
           </div>
         );
@@ -855,7 +948,7 @@ export function CompaniesClient() {
 
       {/* Dialog Overlay */}
       {dialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-2 sm:p-4">
           <div
             className="absolute inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => !actionLoading && setDialog(null)}
@@ -864,7 +957,7 @@ export function CompaniesClient() {
             className={cn(
               "relative mx-4 flex w-full flex-col overflow-hidden rounded-2xl border border-white/70 bg-white shadow-2xl",
               dialog.type === "add" || dialog.type === "edit"
-                ? "max-h-[92vh] max-w-5xl"
+                ? "my-2 h-[calc(100dvh-32px)] max-h-[calc(100dvh-32px)] sm:my-4 sm:h-[calc(100dvh-64px)] sm:max-h-[calc(100dvh-64px)] max-w-5xl"
                 : "max-h-[90vh] max-w-2xl border-border/60 p-6"
             )}
           >

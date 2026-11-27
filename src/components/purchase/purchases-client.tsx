@@ -1,7 +1,8 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   useReactTable,
   getCoreRowModel,
@@ -63,7 +64,10 @@ export function PurchasesClient() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<number | null>(null);
-  const [menuPos, setMenuPos] = useState<{ top: number; right: number }>({ top: 0, right: 0 });
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuAnchorRef = useRef<{ top: number; right: number; bottom: number; left: number } | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -104,6 +108,65 @@ export function PurchasesClient() {
       document.addEventListener("click", handleClick);
       return () => document.removeEventListener("click", handleClick);
     }
+  }, [openMenuId]);
+
+  useEffect(() => {
+    if (openMenuId === null) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenMenuId(null);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [openMenuId]);
+
+  useLayoutEffect(() => {
+    if (openMenuId === null) return;
+    const updatePosition = () => {
+      const menu = menuRef.current;
+      const trigger = menuTriggerRef.current;
+      if (!menu || !trigger) return;
+      const liveRect = trigger.isConnected ? trigger.getBoundingClientRect() : null;
+      const triggerRect = liveRect && liveRect.width > 0 ? liveRect : menuAnchorRef.current;
+      if (!triggerRect) return;
+      const menuRect = menu.getBoundingClientRect();
+      const margin = 8;
+      const gap = 4;
+      const right = triggerRect.right + gap;
+      const leftOfTrigger = triggerRect.left - menuRect.width - gap;
+      const left = right + menuRect.width <= window.innerWidth - margin
+        ? right
+        : leftOfTrigger >= margin
+          ? leftOfTrigger
+          : Math.min(
+              Math.max(margin, triggerRect.right - menuRect.width),
+              Math.max(margin, window.innerWidth - menuRect.width - margin)
+            );
+      const below = triggerRect.bottom + gap;
+      const above = triggerRect.top - menuRect.height - 4;
+      const preferredTop = below + menuRect.height <= window.innerHeight - margin
+        ? below
+        : above >= margin
+          ? above
+          : below;
+      const maxTop = Math.max(margin, window.innerHeight - menuRect.height - margin);
+      const top = Math.min(maxTop, Math.max(margin, preferredTop));
+      setMenuPos((current) => current !== null && current.top === top && current.left === left ? current : { top, left });
+    };
+    let frame = window.requestAnimationFrame(() => {
+      updatePosition();
+      frame = window.requestAnimationFrame(updatePosition);
+    });
+    const schedulePositionUpdate = () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(updatePosition);
+    };
+    window.addEventListener("resize", schedulePositionUpdate);
+    document.addEventListener("scroll", schedulePositionUpdate, true);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedulePositionUpdate);
+      document.removeEventListener("scroll", schedulePositionUpdate, true);
+    };
   }, [openMenuId]);
 
   const handleView = async (purchase: Purchase) => {
@@ -217,13 +280,13 @@ export function PurchasesClient() {
 
 
 
-  const handlePrint = (purchase: Purchase) => {
+  const buildPurchaseDocumentHtml = (purchase: Purchase) => {
     const company = purchase.company;
     const safe = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch] || ch));
     const money = (value: unknown) => Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const width = Math.max(60, Math.min(320, Number(purchase.signatureWidth || 160)));
     const height = Math.max(25, Math.min(140, Number(purchase.signatureHeight || 60)));
-    const html = `<!doctype html><html><head><title>Purchased Invoices ${safe(purchase.invoiceNo)}</title><style>
+    return `<!doctype html><html><head><title>Purchased Invoices ${safe(purchase.invoiceNo)}</title><style>
       *{box-sizing:border-box}
       @page{size:A4 portrait;margin:10mm}
       body{font:13px Arial,sans-serif;color:#222;margin:0;padding:0}
@@ -238,7 +301,7 @@ export function PurchasesClient() {
       table{width:100%;border-collapse:collapse;margin-top:12px;table-layout:fixed}
       th,td{border:1px solid #888;padding:10px;text-align:left;overflow-wrap:anywhere}
       th{background:#f2f2f2}.num{text-align:right}
-      .total{margin:12px 0 0 auto;width:300px;max-width:100%}
+      .total{margin:12px 0 0 auto;width:300px;max-width:100%}.terms{margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
       .total div{display:flex;justify-content:space-between;padding:4px 0}
       .grand{font-size:16px;font-weight:bold;border-top:2px solid #333;margin-top:6px;padding-top:8px!important}
       .sign{margin-top:20px;text-align:right;break-inside:avoid;page-break-inside:avoid}
@@ -250,12 +313,22 @@ export function PurchasesClient() {
       <h2 class="title">Purchased Invoices</h2><section class="grid"><div><div class="label">Vendor Name</div><div class="value">${safe(purchase.partyName)}</div><div class="muted">${purchase.gstNo ? `GSTIN: ${safe(purchase.gstNo)}` : ""}<br>${purchase.state ? `State: ${safe(purchase.state)}` : ""}</div></div><div><div class="label">Invoice Details</div><div class="value">Invoice No: ${safe(purchase.invoiceNo)}</div><div class="muted">Date: ${safe(new Date(purchase.invoiceDate).toLocaleDateString("en-IN"))}</div></div></section>
       <table><thead><tr><th>Product / Description</th><th>HSN</th><th class="num">Qty</th><th>Unit</th><th class="num">Rate</th><th class="num">GST %</th><th class="num">Taxable Value (₹)</th><th class="num">IGST (₹)</th><th class="num">CGST (₹)</th><th class="num">SGST (₹)</th><th class="num">Total (₹)</th></tr></thead><tbody>${(purchase.items?.length ? purchase.items : [{description:"Purchase of goods / services",hsn:"",quantity:1,unit:"—",unitPrice:purchase.taxableValue,gstRate:purchase.rate,taxableValue:purchase.taxableValue,igst:purchase.igst,cgst:purchase.cgst,sgst:purchase.sgst,totalAmount:purchase.totalAmount}]).map(item=>`<tr><td>${safe(item.description)}</td><td>${safe(item.hsn||"")}</td><td class="num">${safe(item.quantity)}</td><td>${safe(item.unit)}</td><td class="num">${money(item.unitPrice)}</td><td class="num">${money(item.gstRate)}%</td><td class="num">${money(item.taxableValue)}</td><td class="num">${money(item.igst)}</td><td class="num">${money(item.cgst)}</td><td class="num">${money(item.sgst)}</td><td class="num">${money(item.totalAmount)}</td></tr>`).join("")}</tbody></table>
       <div class="total"><div><span>Taxable Value</span><b>₹ ${money(purchase.taxableValue)}</b></div><div><span>IGST</span><b>₹ ${money(purchase.igst)}</b></div><div><span>CGST</span><b>₹ ${money(purchase.cgst)}</b></div><div><span>SGST</span><b>₹ ${money(purchase.sgst)}</b></div><div class="grand"><span>Total Invoice Value</span><span>₹ ${money(purchase.totalAmount)}</span></div></div>
+      ${purchase.termsAndConditions?.trim() ? `<section class="terms"><b>Terms &amp; Conditions</b><div>${safe(purchase.termsAndConditions)}</div></section>` : ""}
       <div class="sign">${purchase.signatureUrl ? `<img src="${safe(purchase.signatureUrl)}" style="width:${width}px;height:${height}px" alt="Authorised signatory signature">` : ""}<b>Authorised Signatory</b></div><div class="footer">This document is generated from the Purchased Invoices records.</div>
       </body></html>`;
-    const win = window.open("", "_blank");
-    if (!win) { window.alert("Please allow pop-ups to print the Purchased Invoices."); return; }
-    win.document.open(); win.document.write(html); win.document.close();
-    win.onload = () => { win.focus(); win.print(); };
+  };
+
+  const handlePrint = (purchase: Purchase) => {
+    void fetch(`/api/purchases/${purchase.id}`, { cache: "no-store" })
+      .then(async (res) => {
+        const payload = await res.json();
+        if (!res.ok) throw new Error(payload.error || "Unable to load purchased invoice details");
+        const detail: Purchase = payload;
+        setDialog({ type: "view", purchase: detail });
+      })
+      .catch((error) => {
+        setLoadError(error instanceof Error ? error.message : "Unable to load the purchased invoice document.");
+      });
   };
 
   const totalPages = Math.ceil(total / pageSize);
@@ -424,8 +497,9 @@ export function PurchasesClient() {
                     if (openMenuId === purchase.id) {
                       setOpenMenuId(null);
                     } else {
-                      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                      setMenuPos({ top: rect.bottom + 4, right: window.innerWidth - rect.right });
+                      menuTriggerRef.current = e.currentTarget;
+                      menuAnchorRef.current = e.currentTarget.getBoundingClientRect();
+                      setMenuPos(null);
                       setOpenMenuId(purchase.id);
                     }
                   }}
@@ -757,10 +831,47 @@ export function PurchasesClient() {
       {openMenuId !== null && (() => {
         const purchase = data.find((p) => p.id === openMenuId);
         if (!purchase) return null;
-        return (
+        return typeof document !== "undefined" ? createPortal(
           <div
-            className="border-border/60 bg-popover animate-fade-in fixed z-50 w-48 rounded-xl border p-1.5 shadow-xl"
-            style={{ top: menuPos.top, right: menuPos.right }}
+            ref={(node) => {
+              menuRef.current = node;
+              if (node && menuTriggerRef.current) {
+                window.requestAnimationFrame(() => {
+                  const menu = menuRef.current;
+                  if (!menu) return;
+                  const liveRect = menuTriggerRef.current?.isConnected ? menuTriggerRef.current.getBoundingClientRect() : null;
+                  const triggerRect = liveRect && liveRect.width > 0 ? liveRect : menuAnchorRef.current;
+                  if (!triggerRect) return;
+                  const menuRect = menu.getBoundingClientRect();
+                  const margin = 8;
+                  const gap = 4;
+                  const right = triggerRect.right + gap;
+                  const leftOfTrigger = triggerRect.left - menuRect.width - gap;
+                  const left = right + menuRect.width <= window.innerWidth - margin
+                    ? right
+                    : leftOfTrigger >= margin
+                      ? leftOfTrigger
+                      : Math.min(Math.max(margin, triggerRect.right - menuRect.width), Math.max(margin, window.innerWidth - menuRect.width - margin));
+                  const below = triggerRect.bottom + gap;
+                  const above = triggerRect.top - menuRect.height - gap;
+                  const top = below + menuRect.height <= window.innerHeight - margin
+                    ? below
+                    : above >= margin
+                      ? above
+                      : Math.min(Math.max(margin, window.innerHeight - menuRect.height - margin), Math.max(margin, below));
+                  setMenuPos((current) => current?.top === top && current.left === left ? current : { top, left });
+                });
+              }
+            }}
+            onClick={(e) => e.stopPropagation()}
+            className="border-border/60 bg-popover animate-fade-in fixed z-[100] w-48 rounded-xl border p-1.5 shadow-xl"
+            style={{
+              top: menuPos?.top,
+              left: menuPos?.left,
+              visibility: menuPos ? "visible" : "hidden",
+              maxHeight: "calc(100dvh - 16px)",
+              overflowY: "auto",
+            }}
           >
             <button onClick={(e) => { e.stopPropagation(); handlePrint(purchase); setOpenMenuId(null); }} className="text-foreground hover:bg-muted/60 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors"><Printer className="text-muted-foreground size-4" />Print / PDF</button>
             {(user.role === "ADMIN" || canPerform(user.actionPermissions, "purchases", "update")) && <button
@@ -797,8 +908,9 @@ export function PurchasesClient() {
               <Trash2 className="size-4" />
               Delete
             </button></>}
-          </div>
-        );
+          </div>,
+          document.body
+        ) : null;
       })()}
 
       {/* Dialog Overlay */}
@@ -858,61 +970,23 @@ export function PurchasesClient() {
               />
             )}
             {dialog.type === "view" && (
-              <div className="space-y-5">
-                <dl className="grid gap-4 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-3">
-                  <Detail label="Vendor Name" value={dialog.purchase.partyName} />
-                  <Detail label="Vendor GST No" value={dialog.purchase.gstNo} />
-                  <Detail label="Invoice No" value={dialog.purchase.invoiceNo} />
-                  <Detail label="Invoice Date" value={new Date(dialog.purchase.invoiceDate).toLocaleDateString("en-IN")} />
-                  <Detail label="State" value={dialog.purchase.state} />
-                  <Detail label="GST Rate" value={`${dialog.purchase.rate}%`} />
-                  <Detail label="Taxable Value" value={formatPurchaseAmount(dialog.purchase.taxableValue)} />
-                  <Detail label="IGST" value={formatPurchaseAmount(dialog.purchase.igst)} />
-                  <Detail label="CGST" value={formatPurchaseAmount(dialog.purchase.cgst)} />
-                  <Detail label="SGST" value={formatPurchaseAmount(dialog.purchase.sgst)} />
-                  <Detail label="Total Invoice Value" value={formatPurchaseAmount(dialog.purchase.totalAmount)} />
-                </dl>
-                <section className="space-y-3">
-                  <h3 className="font-semibold">Item Details</h3>
-                  {dialog.purchase.items?.length ? (
-                    <div className="overflow-x-auto rounded-xl border">
-                      <table className="w-full min-w-[720px] text-sm">
-                        <thead className="bg-muted/40">
-                          <tr>
-                            {["Description", "HSN", "Quantity", "Unit", "Unit Price", "GST Rate", "Taxable Value", "Total"].map((heading) => (
-                              <th key={heading} className="px-3 py-2 text-left font-medium">{heading}</th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {dialog.purchase.items.map((item) => (
-                            <tr key={item.id} className="border-t">
-                              <td className="px-3 py-2">{item.description}</td>
-                              <td className="px-3 py-2">{item.hsn || "—"}</td>
-                              <td className="px-3 py-2">{item.quantity}</td>
-                              <td className="px-3 py-2">{item.unit}</td>
-                              <td className="px-3 py-2">{formatPurchaseAmount(item.unitPrice)}</td>
-                              <td className="px-3 py-2">{item.gstRate}%</td>
-                              <td className="px-3 py-2">{formatPurchaseAmount(item.taxableValue)}</td>
-                              <td className="px-3 py-2">{formatPurchaseAmount(item.totalAmount)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground rounded-xl border p-4 text-sm">
-                      No item-level details are available for this invoice.
-                    </p>
-                  )}
-                </section>
-                <div className="border-border/60 flex justify-end border-t pt-4">
+              <div className="space-y-3">
+                <div className="flex justify-end gap-2 print:hidden">
                   <button
-                    onClick={() => setDialog(null)}
-                    className="border-border/60 text-muted-foreground hover:bg-muted/50 inline-flex items-center gap-1.5 rounded-lg border px-4 py-2 text-sm font-medium"
+                    type="button"
+                    onClick={() => document.querySelector<HTMLIFrameElement>("#purchased-invoice-preview iframe")?.contentWindow?.print()}
+                    className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
                   >
-                    Close
+                    <Printer className="size-4" />
+                    Print / Save PDF
                   </button>
+                </div>
+                <div id="purchased-invoice-preview" className="overflow-y-auto rounded-lg border bg-white">
+                  <iframe
+                    title={`Purchased Invoice ${dialog.purchase.invoiceNo}`}
+                    srcDoc={buildPurchaseDocumentHtml(dialog.purchase)}
+                    className="block h-[calc(100vh-220px)] w-full border-0 bg-white"
+                  />
                 </div>
               </div>
             )}

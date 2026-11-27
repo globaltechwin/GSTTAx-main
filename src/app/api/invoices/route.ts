@@ -166,7 +166,6 @@ export async function POST(request: NextRequest) {
       shipToEmail,
       shipToState,
       shipToStateCode,
-      termsAndConditions,
       logoUrl,
       phone,
       documentType,
@@ -181,7 +180,24 @@ export async function POST(request: NextRequest) {
     } = parsed.data;
 
     const workspaceId = access.user.workspaceId!;
-    const invoiceSetting = await prisma.workspaceSetting.findUnique({ where: { adminId_key: { adminId: workspaceId, key: "invoice" } }, select: { value: true } });
+    const [invoiceSetting, centralTermsSetting] = await Promise.all([
+      prisma.workspaceSetting.findUnique({ where: { adminId_key: { adminId: workspaceId, key: "invoice" } }, select: { value: true } }),
+      prisma.workspaceSetting.findUnique({ where: { adminId_key: { adminId: workspaceId, key: "terms-and-conditions" } }, select: { value: true } }),
+    ]);
+    const centralTermsValue = centralTermsSetting?.value;
+    const centralTerms = centralTermsValue && typeof centralTermsValue === "object" && !Array.isArray(centralTermsValue)
+      ? (centralTermsValue as Record<string, unknown>).content
+      : undefined;
+    if (centralTermsSetting && typeof centralTerms !== "string") {
+      return NextResponse.json({ error: "Saved Terms & Conditions setting is invalid" }, { status: 500 });
+    }
+    const legacyInvoiceSettings = invoiceSetting?.value;
+    const legacyTerms = legacyInvoiceSettings && typeof legacyInvoiceSettings === "object" && !Array.isArray(legacyInvoiceSettings)
+      ? (legacyInvoiceSettings as Record<string, unknown>).invoiceTerms
+      : undefined;
+    const termsAndConditionsSnapshot = centralTermsSetting
+      ? (centralTerms as string || null)
+      : (typeof legacyTerms === "string" ? legacyTerms.trim() || null : null);
     const documentTypeConfig = documentType === "PROFORMA" ? "PROFORMA" : "TAX_INVOICE";
     if (!isDocumentCreationEnabled(invoiceSetting?.value, documentTypeConfig)) {
       return NextResponse.json({ error: `${documentType === "PROFORMA" ? "Proforma Invoice" : "Invoice"} creation is disabled by the Admin` }, { status: 403 });
@@ -313,7 +329,7 @@ export async function POST(request: NextRequest) {
             shipToEmail: shipToEmail || null,
             shipToState: shipToState || null,
             shipToStateCode: shipToStateCode || null,
-            termsAndConditions: termsAndConditions || null,
+            termsAndConditions: termsAndConditionsSnapshot,
             logoUrl: logoUrl || null,
             signatureUrl: companySignature?.signatureUrl ?? null,
             signatureWidth: companySignature?.signatureWidth ?? null,

@@ -55,8 +55,29 @@ export async function GET(request: NextRequest) {
     const settings = await prisma.workspaceSetting.findMany({
       where: { adminId: access.user.workspaceId! },
     });
+    const result = Object.fromEntries(
+      settings.map(({ key, value, updatedAt }) => [key, { value, updatedAt }])
+    ) as Record<string, { value: unknown; updatedAt: Date }>;
+    const centralTerms = settings.find(({ key }) => key === "terms-and-conditions");
+    const invoiceSettings = settings.find(({ key }) => key === "invoice");
+    const centralValue = centralTerms?.value;
+    const centralContent = centralValue && typeof centralValue === "object" && !Array.isArray(centralValue)
+      ? (centralValue as Record<string, unknown>).content
+      : undefined;
+    const legacyValue = invoiceSettings?.value;
+    const legacyContent = legacyValue && typeof legacyValue === "object" && !Array.isArray(legacyValue)
+      ? (legacyValue as Record<string, unknown>).invoiceTerms
+      : undefined;
+    result["terms-and-conditions"] = {
+      value: {
+        termsAndConditions: centralTerms
+          ? (typeof centralContent === "string" ? centralContent : "")
+          : (typeof legacyContent === "string" ? legacyContent : ""),
+      },
+      updatedAt: centralTerms?.updatedAt ?? invoiceSettings?.updatedAt ?? new Date(0),
+    };
     return NextResponse.json(
-      Object.fromEntries(settings.map(({ key, value, updatedAt }) => [key, { value, updatedAt }]))
+      result
     );
   } catch (error) {
     console.error("Failed to load workspace settings", error);
