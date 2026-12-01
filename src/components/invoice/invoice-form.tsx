@@ -1310,7 +1310,7 @@ export function InvoiceForm({ invoiceId, documentType = "TAX_INVOICE" }: { invoi
                 <th className="text-muted-foreground px-2 py-2 text-left text-[10px] font-semibold tracking-wider uppercase">Name of product</th>
                 <th className="text-muted-foreground px-2 py-2 text-center text-[10px] font-semibold tracking-wider uppercase">HSN / SAC</th>
                 <th className="text-muted-foreground px-2 py-2 text-center text-[10px] font-semibold tracking-wider uppercase">QTY</th>
-                <th className="text-muted-foreground px-2 py-2 text-center text-[10px] font-semibold tracking-wider uppercase">Unit</th>
+                <th className="text-muted-foreground px-2 py-2 text-center text-[10px] font-semibold tracking-wider uppercase">Units</th>
                 <th className="text-muted-foreground px-2 py-2 text-right text-[10px] font-semibold tracking-wider uppercase">Rate</th>
                 <th className="text-muted-foreground px-2 py-2 text-right text-[10px] font-semibold tracking-wider uppercase">Taxable<br/>Value</th>
                 <th className="text-muted-foreground px-2 py-2 text-center text-[10px] font-semibold tracking-wider uppercase">GST<br/>Type</th>
@@ -1368,18 +1368,13 @@ export function InvoiceForm({ invoiceId, documentType = "TAX_INVOICE" }: { invoi
                       <Input type="number" value={item.quantity || ""} onChange={(e) => updateItem(item.id, "quantity", parseFloat(e.target.value) || 0)} placeholder="0" className="h-8 w-16 text-center text-sm" min={0} />
                     </td>
                     <td className="px-2 py-2">
-                      <div className="relative">
-                        <select value={item.per} onChange={(e) => updateItem(item.id, "per", e.target.value)} className="border-border/60 bg-card focus:ring-primary/20 h-8 w-16 appearance-none rounded-lg border py-1 pr-5 pl-1 text-center text-sm focus:ring-2 focus:outline-none">
-                          <option value="Pcs">Pcs</option>
-                          <option value="QTL">QTL</option>
-                          <option value="Kg">Kg</option>
-                          <option value="Ltr">Ltr</option>
-                          <option value="Mtr">Mtr</option>
-                          <option value="Box">Box</option>
-                          <option value="Set">Set</option>
-                        </select>
-                        <ChevronDown className="text-muted-foreground pointer-events-none absolute top-1/2 right-1 size-3 -translate-y-1/2" />
-                      </div>
+                      <input
+                        type="text"
+                        value={item.per || ""}
+                        onChange={(e) => updateItem(item.id, "per", e.target.value)}
+                        placeholder="Pcs"
+                        className="h-8 w-16 rounded-md border border-input bg-background px-2 text-center text-sm"
+                      />
                     </td>
                     <td className="px-2 py-2">
                       <Input type="number" value={item.price || ""} onChange={(e) => updateItem(item.id, "price", parseFloat(e.target.value) || 0)} placeholder="0.00" className="h-8 w-24 text-right text-sm" min={0} step={0.01} />
