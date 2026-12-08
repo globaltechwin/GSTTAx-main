@@ -282,8 +282,23 @@ export function PurchasesClient() {
 
   const buildPurchaseDocumentHtml = (purchase: Purchase) => {
     const company = purchase.company;
+    const headerCompany = {
+      name: purchase.companyName ?? company?.name ?? "",
+      address: purchase.companyAddress ?? company?.address ?? "",
+      state: purchase.companyState ?? company?.state ?? "",
+      stateCode: purchase.companyStateCode ?? company?.stateCode ?? "",
+      gstNo: purchase.companyGstin ?? company?.gstNo ?? "",
+      panNo: purchase.companyPanNo ?? company?.panNo ?? "",
+      phone: purchase.companyPhone ?? company?.phone ?? "",
+      email: purchase.companyEmail ?? company?.email ?? "",
+    };
+    const hasHeader = Boolean(headerCompany.name || company);
     const safe = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch] || ch));
     const money = (value: unknown) => Number(value || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const sealUrl = purchase.sealUrl || null;
+    const sigUrl = purchase.signatureUrl || null;
+    const sealW = Math.max(40, Math.min(240, Number(purchase.sealWidth || 90)));
+    const sealH = Math.max(40, Math.min(240, Number(purchase.sealHeight || 90)));
     const width = Math.max(60, Math.min(320, Number(purchase.signatureWidth || 160)));
     const height = Math.max(25, Math.min(140, Number(purchase.signatureHeight || 60)));
     return `<!doctype html><html><head><title>Purchased Invoices ${safe(purchase.invoiceNo)}</title><style>
@@ -305,16 +320,17 @@ export function PurchasesClient() {
       .total div{display:flex;justify-content:space-between;padding:4px 0}
       .grand{font-size:16px;font-weight:bold;border-top:2px solid #333;margin-top:6px;padding-top:8px!important}
       .sign{margin-top:20px;text-align:right;break-inside:avoid;page-break-inside:avoid}
-      .sign img{display:block;margin-left:auto;object-fit:contain;object-position:right bottom}
+      .sig-row{display:inline-flex;align-items:center;justify-content:flex-end;margin:4px 0}
+      .sig-row img{object-fit:contain}
       .footer{margin-top:10px;border-top:1px solid #ccc;padding-top:8px;color:#777;font-size:10px}
       thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
       </style></head><body>
-      ${company ? `<header class="top">${purchase.logoUrl ? `<img class="logo" src="${safe(purchase.logoUrl)}" alt="Company logo">` : ""}<div class="brand"><h1>${safe(company.name)}</h1><div class="muted">${company.address ? `${safe(company.address)}<br>` : ""}${company.state ? `State: ${safe(company.state)}${company.stateCode ? ` Code: ${safe(company.stateCode)}` : ""}<br>` : ""}${company.gstNo ? `GSTIN: ${safe(company.gstNo)}<br>` : ""}${company.panNo ? `PAN: ${safe(company.panNo)}<br>` : ""}${company.phone ? `Phone: ${safe(company.phone)} ` : ""}${company.email ? `Email: ${safe(company.email)}` : ""}</div></div></header>` : ""}
+      <div class="sign">${headerCompany.name ? `<div><b>For ${safe(headerCompany.name)}</b></div>` : ""}${(sealUrl || sigUrl) ? `<div class="sig-row">${sealUrl ? `<img src="${safe(sealUrl)}" style="width:${sealW}px;height:${sealH}px;margin-right:${sigUrl ? "-14px" : "0px"};opacity:0.92" alt="Company seal">` : ""}${sigUrl ? `<img src="${safe(sigUrl)}" style="width:${width}px;height:${height}px;object-position:right bottom;position:relative;z-index:1" alt="Authorised signatory signature">` : ""}</div>` : ""}<div><b>Authorised Signatory</b></div></div><div class="footer">This document is generated from the Purchased Invoices records.</div>
       <h2 class="title">Purchased Invoices</h2><section class="grid"><div><div class="label">Vendor Name</div><div class="value">${safe(purchase.partyName)}</div><div class="muted">${purchase.gstNo ? `GSTIN: ${safe(purchase.gstNo)}` : ""}<br>${purchase.state ? `State: ${safe(purchase.state)}` : ""}</div></div><div><div class="label">Invoice Details</div><div class="value">Invoice No: ${safe(purchase.invoiceNo)}</div><div class="muted">Date: ${safe(new Date(purchase.invoiceDate).toLocaleDateString("en-IN"))}</div></div></section>
       <table><thead><tr><th>Product / Description</th><th>HSN</th><th class="num">Qty</th><th>Unit</th><th class="num">Rate</th><th class="num">GST %</th><th class="num">Taxable Value (₹)</th><th class="num">IGST (₹)</th><th class="num">CGST (₹)</th><th class="num">SGST (₹)</th><th class="num">Total (₹)</th></tr></thead><tbody>${(purchase.items?.length ? purchase.items : [{description:"Purchase of goods / services",hsn:"",quantity:1,unit:"—",unitPrice:purchase.taxableValue,gstRate:purchase.rate,taxableValue:purchase.taxableValue,igst:purchase.igst,cgst:purchase.cgst,sgst:purchase.sgst,totalAmount:purchase.totalAmount}]).map(item=>`<tr><td>${safe(item.description)}</td><td>${safe(item.hsn||"")}</td><td class="num">${safe(item.quantity)}</td><td>${safe(item.unit)}</td><td class="num">${money(item.unitPrice)}</td><td class="num">${money(item.gstRate)}%</td><td class="num">${money(item.taxableValue)}</td><td class="num">${money(item.igst)}</td><td class="num">${money(item.cgst)}</td><td class="num">${money(item.sgst)}</td><td class="num">${money(item.totalAmount)}</td></tr>`).join("")}</tbody></table>
       <div class="total"><div><span>Taxable Value</span><b>₹ ${money(purchase.taxableValue)}</b></div><div><span>IGST</span><b>₹ ${money(purchase.igst)}</b></div><div><span>CGST</span><b>₹ ${money(purchase.cgst)}</b></div><div><span>SGST</span><b>₹ ${money(purchase.sgst)}</b></div><div class="grand"><span>Total Invoice Value</span><span>₹ ${money(purchase.totalAmount)}</span></div></div>
       ${purchase.termsAndConditions?.trim() ? `<section class="terms"><b>Terms &amp; Conditions</b><div>${safe(purchase.termsAndConditions)}</div></section>` : ""}
-      <div class="sign">${purchase.signatureUrl ? `<img src="${safe(purchase.signatureUrl)}" style="width:${width}px;height:${height}px" alt="Authorised signatory signature">` : ""}<b>Authorised Signatory</b></div><div class="footer">This document is generated from the Purchased Invoices records.</div>
+      <div class="sign">${company?.name ? `<div><b>For ${safe(company.name)}</b></div>` : ""}${(sealUrl || sigUrl) ? `<div class="sig-row">${sealUrl ? `<img src="${safe(sealUrl)}" style="width:${sealW}px;height:${sealH}px;margin-right:${sigUrl ? "-14px" : "0px"};opacity:0.92" alt="Company seal">` : ""}${sigUrl ? `<img src="${safe(sigUrl)}" style="width:${width}px;height:${height}px;object-position:right bottom;position:relative;z-index:1" alt="Authorised signatory signature">` : ""}</div>` : ""}<div><b>Authorised Signatory</b></div></div><div class="footer">This document is generated from the Purchased Invoices records.</div>
       </body></html>`;
   };
 
@@ -915,13 +931,18 @@ export function PurchasesClient() {
 
       {/* Dialog Overlay */}
       {dialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6">
           <div
             className="absolute inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => !actionLoading && setDialog(null)}
           />
-          <div className={cn("border-border/60 bg-card relative mx-4 w-full rounded-2xl border p-6 shadow-2xl", dialog.type === "view" ? "max-w-4xl" : "max-w-2xl")}>
-            <div className="mb-5 flex items-center justify-between">
+          <div
+            className={cn(
+              "border-border/60 bg-card relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-2xl border p-4 shadow-2xl sm:max-h-[calc(100dvh-3rem)] sm:p-6",
+              dialog.type === "view" ? "max-w-4xl" : dialog.type === "delete" ? "max-w-md" : "max-w-5xl"
+            )}
+          >
+            <div className="mb-4 flex shrink-0 items-center justify-between">
               <div className="flex items-center gap-3">
                 <div
                   className={cn(
@@ -954,20 +975,23 @@ export function PurchasesClient() {
               )}
             </div>
 
-            {dialog.type === "add" && (
-              <PurchaseForm
-                onSubmit={handleAdd}
-                onCancel={() => setDialog(null)}
-                isLoading={actionLoading}
-              />
-            )}
-            {dialog.type === "edit" && (
-              <PurchaseForm
-                purchase={dialog.purchase}
-                onSubmit={handleEdit}
-                onCancel={() => setDialog(null)}
-                isLoading={actionLoading}
-              />
+            {(dialog.type === "add" || dialog.type === "edit") && (
+              <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+                {dialog.type === "add" ? (
+                  <PurchaseForm
+                    onSubmit={handleAdd}
+                    onCancel={() => setDialog(null)}
+                    isLoading={actionLoading}
+                  />
+                ) : (
+                  <PurchaseForm
+                    purchase={dialog.purchase}
+                    onSubmit={handleEdit}
+                    onCancel={() => setDialog(null)}
+                    isLoading={actionLoading}
+                  />
+                )}
+              </div>
             )}
             {dialog.type === "view" && (
               <div className="space-y-3">

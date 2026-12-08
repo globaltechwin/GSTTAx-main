@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
     if (!vendor) return NextResponse.json({ error: "Select a valid vendor from your workspace" }, { status: 400 });
     const companyId = Number(body.companyId);
     const company = Number.isInteger(companyId) && companyId > 0
-      ? await prisma.company.findFirst({ where: { id: companyId, ...workspaceWhere(access.user) }, select: { id: true, state: true, logoUrl: true, signatureUrl: true, signatureWidth: true, signatureHeight: true, bankName: true, bankHolderName: true, bankAccountNumber: true, bankIfscCode: true, bankBranchName: true } })
+      ? await prisma.company.findFirst({ where: { id: companyId, ...workspaceWhere(access.user) }, select: { id: true, name: true, address: true, gstNo: true, panNo: true, phone: true, email: true, state: true, stateCode: true, logoUrl: true, signatureUrl: true, signatureWidth: true, signatureHeight: true, sealUrl: true, sealWidth: true, sealHeight: true, bankName: true, bankHolderName: true, bankAccountNumber: true, bankIfscCode: true, bankBranchName: true } })
       : null;
     if (!company) return NextResponse.json({ error: "Select a valid company from your workspace" }, { status: 400 });
     const rawItems = Array.isArray(body.items) ? body.items : [];
@@ -96,8 +96,17 @@ export async function POST(request: NextRequest) {
           orderDate, quoteNo: body.quoteNo || null,
           quoteDate: body.quoteDate ? new Date(body.quoteDate) : null, currency: body.currency || vendor.currency,
           shippingAddress: body.shippingAddress || null, senderDetails: body.senderDetails || null, companyId: company.id,
+          companyName: company.name ?? null,
+          companyAddress: company.address ?? null,
+          companyGstin: company.gstNo ?? null,
+          companyPanNo: company.panNo ?? null,
+          companyPhone: company.phone ?? null,
+          companyEmail: company.email ?? null,
+          companyState: company.state ?? null,
+          companyStateCode: company.stateCode ?? null,
           logoUrl: company.logoUrl ?? null,
           signatureUrl: company.signatureUrl ?? null, signatureWidth: company.signatureWidth ?? null, signatureHeight: company.signatureHeight ?? null,
+          sealUrl: company.sealUrl ?? null, sealWidth: company.sealWidth ?? null, sealHeight: company.sealHeight ?? null,
           termsAndConditions: termsAndConditionsSnapshot,
           bankName: company.bankName ?? null, bankHolderName: company.bankHolderName ?? null,
           bankAccountNumber: company.bankAccountNumber ?? null, bankIfscCode: company.bankIfscCode ?? null,

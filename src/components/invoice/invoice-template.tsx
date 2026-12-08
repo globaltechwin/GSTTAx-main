@@ -40,6 +40,9 @@ export interface InvoiceCompanyData {
   signatureUrl?: string | null;
   signatureWidth?: number | null;
   signatureHeight?: number | null;
+  sealUrl?: string | null;
+  sealWidth?: number | null;
+  sealHeight?: number | null;
 }
 
 export interface InvoiceToCompanyData {
@@ -101,6 +104,21 @@ export interface InvoicePrintData {
   shipToStateCode: string | null;
   termsAndConditions: string | null;
   logoUrl: string | null;
+  companyName?: string | null;
+  companyAddress?: string | null;
+  companyGstin?: string | null;
+  companyPanNo?: string | null;
+  companyEmail?: string | null;
+  companyPhone?: string | null;
+  companyState?: string | null;
+  companyStateCode?: string | null;
+  companyWebsite?: string | null;
+  signatureUrl?: string | null;
+  signatureWidth?: number | null;
+  signatureHeight?: number | null;
+  sealUrl?: string | null;
+  sealWidth?: number | null;
+  sealHeight?: number | null;
   documentType?: "TAX_INVOICE" | "PROFORMA";
   discountAmount?: number | null;
   roundOff?: number | null;
@@ -2051,25 +2069,68 @@ export function InvoiceTemplate({ invoice }: InvoiceTemplateProps) {
               >
                 For, {company?.name || ""}
               </div>
-              <div
-                style={{
-                  marginTop: "40px",
-                  textAlign: "right",
-                }}
-              >
-                <div
-                  style={{
-                    borderTop: "1px solid #333",
-                    width: "150px",
-                    display: "inline-block",
-                    paddingTop: "4px",
-                    fontSize: "10px",
-                    textAlign: "center",
-                  }}
-                >
-                  Authorised Signatory
-                </div>
-              </div>
+              {(() => {
+                const sealSrc = invoice.sealUrl || company?.sealUrl;
+                const sigSrc = invoice.signatureUrl || company?.signatureUrl;
+                const sealW = Math.max(40, Math.min(240, Number(invoice.sealWidth || company?.sealWidth || 90)));
+                const sealH = Math.max(40, Math.min(240, Number(invoice.sealHeight || company?.sealHeight || 90)));
+                const sigW = Math.max(60, Math.min(320, Number(invoice.signatureWidth || company?.signatureWidth || 160)));
+                const sigH = Math.max(25, Math.min(140, Number(invoice.signatureHeight || company?.signatureHeight || 60)));
+                return (
+                  <div
+                    style={{
+                      marginTop: sealSrc || sigSrc ? "8px" : "40px",
+                      textAlign: "right",
+                    }}
+                  >
+                    {(sealSrc || sigSrc) && (
+                      <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "flex-end", marginBottom: "4px" }}>
+                        {sealSrc && (
+                          <img
+                            src={sealSrc}
+                            alt="Company seal"
+                            style={{
+                              width: `${sealW}px`,
+                              height: `${sealH}px`,
+                              objectFit: "contain",
+                              marginRight: sigSrc ? "-14px" : "0px",
+                              opacity: 0.92,
+                            }}
+                          />
+                        )}
+                        {sigSrc && (
+                          <img
+                            src={sigSrc}
+                            alt="Authorised signature"
+                            style={{
+                              width: `${sigW}px`,
+                              height: `${sigH}px`,
+                              objectFit: "contain",
+                              objectPosition: "right bottom",
+                              position: "relative",
+                              zIndex: 1,
+                            }}
+                          />
+                        )}
+                      </div>
+                    )}
+                    <div>
+                      <div
+                        style={{
+                          borderTop: "1px solid #333",
+                          width: "150px",
+                          display: "inline-block",
+                          paddingTop: "4px",
+                          fontSize: "10px",
+                          textAlign: "center",
+                        }}
+                      >
+                        Authorised Signatory
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </td>
           </tr>
         </tbody>

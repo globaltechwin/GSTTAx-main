@@ -9,11 +9,12 @@ import { TermsAndConditionsViewer } from "@/components/terms-and-conditions/term
 
 type Item = { id?: number; description: string; hsn: string; quantity: string; uom: string };
 type Challan = {
-  id: number; companyId?: number | null; challanNumber: string; challanDate: string; deliveryDate?: string | null; companyName: string; companyAddress?: string | null; companyGstin?: string | null; companyPhone?: string | null; logoUrl?: string | null; signatureUrl?: string | null; signatureWidth?: number | null; signatureHeight?: number | null;
+  id: number; companyId?: number | null; challanNumber: string; challanDate: string; deliveryDate?: string | null; companyName: string; companyAddress?: string | null; companyGstin?: string | null; companyPhone?: string | null; logoUrl?: string | null; signatureUrl?: string | null; signatureWidth?: number | null; signatureHeight?: number | null; sealUrl?: string | null; sealWidth?: number | null; sealHeight?: number | null;
+  companyState?: string | null; companyStateCode?: string | null;
   bankName?: string | null; bankHolderName?: string | null; bankAccountNumber?: string | null; bankIfscCode?: string | null; bankBranchName?: string | null;
   recipientName: string; recipientAddress?: string | null; recipientGstin?: string | null; recipientState?: string | null; poNumber?: string | null; poDate?: string | null; currency: string; stateOfSupply?: string | null; vehicleNumber?: string | null; transporterName?: string | null; reason?: string | null; remarks?: string | null; termsAndConditions?: string | null; status: string; cancelReason?: string | null; items: Item[];
 };
-type Company = { id: number; name: string; gstNo?: string | null; address?: string | null; phone?: string | null; state?: string | null; stateCode?: string | null; logoUrl?: string | null; signatureUrl?: string | null; signatureWidth?: number | null; signatureHeight?: number | null; bankName?: string | null; bankHolderName?: string | null; bankAccountNumber?: string | null; bankIfscCode?: string | null; bankBranchName?: string | null };
+type Company = { id: number; name: string; gstNo?: string | null; address?: string | null; phone?: string | null; state?: string | null; stateCode?: string | null; logoUrl?: string | null; signatureUrl?: string | null; signatureWidth?: number | null; signatureHeight?: number | null; sealUrl?: string | null; sealWidth?: number | null; sealHeight?: number | null; bankName?: string | null; bankHolderName?: string | null; bankAccountNumber?: string | null; bankIfscCode?: string | null; bankBranchName?: string | null };
 type Recipient = { id: number; name: string; gstNo?: string | null; address?: string | null; state?: string | null };
 const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const dateText = (value?: string | null) => value ? new Date(value).toLocaleDateString("en-GB") : "—";
@@ -47,10 +48,10 @@ function PrintDocument({ challan, company }: { challan: Challan; company?: Compa
     {challan.companyPhone && (
       <div className="text-[12px]">Phone: {challan.companyPhone}</div>
     )}
-    {(company?.state || company?.stateCode) && (
+    {(challan.companyState || challan.companyStateCode) && (
       <div className="text-[12px]">
-        State: {company?.state || "—"}
-        {company?.stateCode ? ` Code: ${company.stateCode}` : ""}
+        State: {challan.companyState || "—"}
+        {challan.companyStateCode ? ` Code: ${challan.companyStateCode}` : ""}
       </div>
     )}
   </div>
@@ -65,7 +66,28 @@ function PrintDocument({ challan, company }: { challan: Challan; company?: Compa
     <section className="mt-3 text-[12px]"><b>Tax Detail</b><div>GST No. : {challan.companyGstin || ""}</div></section>
     {bankDetails.length > 0 && <section className="mt-3 border border-black px-2 py-2 text-[12px]"><b>Bank Details</b>{bankDetails.map(({ label, value }) => <div key={label}>{label}: {value}</div>)}</section>}
     {challan.termsAndConditions?.trim() && <section className="mt-3 whitespace-pre-wrap break-words border border-black px-2 py-2 text-[12px]"><b>Terms &amp; Conditions</b><br/>{challan.termsAndConditions}</section>}
-    <footer className="mt-8 flex min-h-[115px] justify-end text-right text-[12px]"><div className="flex w-[230px] flex-col items-end"><div>E &amp; OE</div><div className="mt-1">For <b>{challan.companyName || ""}</b></div>{challan.signatureUrl ? <img src={challan.signatureUrl} alt="Authorised signature" style={{ width: `${Math.max(60, Math.min(320, Number(challan.signatureWidth || 160)))}px`, height: `${Math.max(25, Math.min(140, Number(challan.signatureHeight || 60)))}px`, objectFit: "contain", objectPosition: "right bottom" }} /> : <div className="mt-2 h-[48px] w-[170px]" aria-label="Space for authorised signature"/>}<div>Authorised Signatory</div></div></footer>
+    <footer className="mt-8 flex min-h-[115px] justify-end text-right text-[12px]">
+      <div className="flex w-[260px] flex-col items-end">
+        <div>E &amp; OE</div>
+        <div className="mt-1">For <b>{challan.companyName || ""}</b></div>
+        {(() => {
+          const sealSrc = challan.sealUrl;
+          const sigSrc = challan.signatureUrl;
+          const sealW = Math.max(40, Math.min(240, Number(challan.sealWidth || 90)));
+          const sealH = Math.max(40, Math.min(240, Number(challan.sealHeight || 90)));
+          const sigW = Math.max(60, Math.min(320, Number(challan.signatureWidth || 160)));
+          const sigH = Math.max(25, Math.min(140, Number(challan.signatureHeight || 60)));
+          if (!sealSrc && !sigSrc) return <div className="mt-2 h-[48px] w-[170px]" aria-label="Space for authorised signature" />;
+          return (
+            <div className="my-1 inline-flex items-center justify-end">
+              {sealSrc && <img src={sealSrc} alt="Company seal" style={{ width: `${sealW}px`, height: `${sealH}px`, objectFit: "contain", marginRight: sigSrc ? "-14px" : "0px", opacity: 0.92 }} />}
+              {sigSrc && <img src={sigSrc} alt="Authorised signature" style={{ width: `${sigW}px`, height: `${sigH}px`, objectFit: "contain", objectPosition: "right bottom", position: "relative", zIndex: 1 }} />}
+            </div>
+          );
+        })()}
+        <div>Authorised Signatory</div>
+      </div>
+    </footer>
   </article>;
 }
 

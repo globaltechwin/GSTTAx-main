@@ -67,6 +67,12 @@ export async function GET(request: NextRequest) {
               bankBranchName: true,
               website: true,
               logoUrl: true,
+              signatureUrl: true,
+              signatureWidth: true,
+              signatureHeight: true,
+              sealUrl: true,
+              sealWidth: true,
+              sealHeight: true,
             },
           },
           toCompany: {
@@ -234,10 +240,27 @@ export async function POST(request: NextRequest) {
     if (refsAreOwned.some((count) => count !== 1)) {
       return NextResponse.json({ error: "Selected company is unavailable" }, { status: 400 });
     }
-    const companySignature = companyRef
+    const companySnapshot = companyRef
       ? await prisma.company.findFirst({
           where: { id: companyRef, adminId: workspaceId },
-          select: { signatureUrl: true, signatureWidth: true, signatureHeight: true },
+          select: {
+            name: true,
+            address: true,
+            gstNo: true,
+            panNo: true,
+            email: true,
+            phone: true,
+            state: true,
+            stateCode: true,
+            website: true,
+            logoUrl: true,
+            signatureUrl: true,
+            signatureWidth: true,
+            signatureHeight: true,
+            sealUrl: true,
+            sealWidth: true,
+            sealHeight: true,
+          },
         })
       : null;
 
@@ -330,10 +353,22 @@ export async function POST(request: NextRequest) {
             shipToState: shipToState || null,
             shipToStateCode: shipToStateCode || null,
             termsAndConditions: termsAndConditionsSnapshot,
-            logoUrl: logoUrl || null,
-            signatureUrl: companySignature?.signatureUrl ?? null,
-            signatureWidth: companySignature?.signatureWidth ?? null,
-            signatureHeight: companySignature?.signatureHeight ?? null,
+            companyName: companySnapshot?.name ?? null,
+            companyAddress: companySnapshot?.address ?? null,
+            companyGstin: companySnapshot?.gstNo ?? null,
+            companyPanNo: companySnapshot?.panNo ?? null,
+            companyEmail: companySnapshot?.email ?? null,
+            companyPhone: phone || companySnapshot?.phone || null,
+            companyState: companySnapshot?.state ?? null,
+            companyStateCode: companySnapshot?.stateCode ?? null,
+            companyWebsite: companySnapshot?.website ?? null,
+            logoUrl: logoUrl || companySnapshot?.logoUrl || null,
+            signatureUrl: companySnapshot?.signatureUrl ?? null,
+            signatureWidth: companySnapshot?.signatureWidth ?? null,
+            signatureHeight: companySnapshot?.signatureHeight ?? null,
+            sealUrl: companySnapshot?.sealUrl ?? null,
+            sealWidth: companySnapshot?.sealWidth ?? null,
+            sealHeight: companySnapshot?.sealHeight ?? null,
             phone: phone || null,
             items: { create: financials.items },
           },

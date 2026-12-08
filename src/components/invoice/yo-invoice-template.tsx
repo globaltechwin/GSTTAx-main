@@ -35,17 +35,45 @@ const right: CSSProperties = { textAlign: "right", whiteSpace: "normal", overflo
 const table: CSSProperties = { width: "100%", borderCollapse: "collapse", tableLayout: "fixed" };
 
 function CompanyLogo({ invoice, maxHeight = 76 }: { invoice: InvoicePrintData; maxHeight?: number }) {
-  const src = invoice.logoUrl || invoice.company?.logoUrl;
+  const src = invoice.logoUrl;
   return src ? <img src={src} alt="Company logo" style={{ maxWidth: "100%", maxHeight, objectFit: "contain", display: "block" }} /> : null;
+}
+function SignatoryBlock({ invoice, hideAuthMarks = false }: { invoice: InvoicePrintData; hideAuthMarks?: boolean }) {
+  const sellerName = invoice.companyName ?? invoice.company?.name ?? "";
+  const sealSrc = hideAuthMarks ? null : invoice.sealUrl;
+  const sigSrc = hideAuthMarks ? null : invoice.signatureUrl;
+  const sealW = Math.max(40, Math.min(240, Number(invoice.sealWidth || 90)));
+  const sealH = Math.max(40, Math.min(240, Number(invoice.sealHeight || 90)));
+  const sigW = Math.max(60, Math.min(320, Number(invoice.signatureWidth || 160)));
+  const sigH = Math.max(25, Math.min(140, Number(invoice.signatureHeight || 60)));
+
+  return <>
+    <b>For {sellerName}</b><br/>
+    {(sealSrc || sigSrc) ? (
+      <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "flex-end", marginTop: 4, marginBottom: 2 }}>
+        {sealSrc && <img src={sealSrc} alt="Company seal" style={{ width: `${sealW}px`, height: `${sealH}px`, objectFit: "contain", marginRight: sigSrc ? "-14px" : "0px", opacity: 0.92 }} />}
+        {sigSrc && <img src={sigSrc} alt="Authorised signature" style={{ width: `${sigW}px`, height: `${sigH}px`, objectFit: "contain", objectPosition: "right bottom", position: "relative", zIndex: 1 }} />}
+      </div>
+    ) : (
+      <div style={{ height: 48 }} />
+    )}
+    <br/>Authorised Signatory
+  </>;
 }
 function SellerText({ invoice }: { invoice: InvoicePrintData }) {
   const c = invoice.company;
+  const name = invoice.companyName ?? c?.name ?? "";
+  const address = invoice.companyAddress ?? c?.address ?? "";
+  const phone = invoice.companyPhone ?? invoice.phone ?? c?.phone ?? "";
+  const state = invoice.companyState ?? c?.state ?? "";
+  const stateCode = invoice.companyStateCode ?? c?.stateCode ?? "";
+  const gstNo = invoice.companyGstin ?? c?.gstNo ?? "";
   return <>
-    <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 3 }}>{c?.name || ""}</div>
-    <div style={{ whiteSpace: "pre-line" }}>{c?.address || ""}</div>
-    {c?.phone && <div>Phone: {c.phone}</div>}
-    {(c?.state || c?.stateCode) && <div>State: {c?.state || "—"}{c?.stateCode ? `  Code: ${c.stateCode}` : ""}</div>}
-    <div>GSTIN: {c?.gstNo || "—"}</div>
+    <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 3 }}>{name}</div>
+    <div style={{ whiteSpace: "pre-line" }}>{address}</div>
+    {phone && <div>Phone: {phone}</div>}
+    {(state || stateCode) && <div>State: {state || "—"}{stateCode ? `  Code: ${stateCode}` : ""}</div>}
+    <div>GSTIN: {gstNo || "—"}</div>
   </>;
 }
 function BuyerText({ invoice }: { invoice: InvoicePrintData }) {
@@ -77,8 +105,7 @@ function Totals({ invoice, subtotal, discount, cgst, sgst, igst, total, roundOff
   </tbody></table>;
 }
 
-export function YoInvoiceTemplate({ invoice }: { invoice: InvoicePrintData }) {
-  const proforma = invoice.documentType === "PROFORMA";
+export function YoInvoiceTemplate({ invoice, hideAuthMarks = false }: { invoice: InvoicePrintData; hideAuthMarks?: boolean }) {  const proforma = invoice.documentType === "PROFORMA";
   const company = invoice.company;
   const subtotal = invoice.items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const discount = Math.min(Math.max(0, Number(invoice.discountAmount || 0)), subtotal);
@@ -141,8 +168,8 @@ export function YoInvoiceTemplate({ invoice }: { invoice: InvoicePrintData }) {
     <table style={{...table,marginTop:0}}><colgroup><col style={{width:"58%"}}/><col style={{width:"42%"}}/></colgroup><tbody><tr>
       <td style={cell}><b>Bank Detail</b><br/>BENEFICIARY NAME: {invoice.bankHolderName || company?.bankHolderName || company?.name || ""}<br/>BANK NAME: {invoice.bankName || company?.bankName || ""}<br/>A/C NO: {invoice.bankAccountNumber || company?.bankAccountNumber || ""}<br/>BRANCH: {invoice.bankBranchName || company?.bankBranchName || ""}<br/>IFSC CODE: {invoice.bankIfscCode || company?.bankIfscCode || ""}</td>
       <td style={{...cell,verticalAlign:"top"}}><Totals invoice={invoice} subtotal={subtotal} discount={discount} cgst={cgst} sgst={sgst} igst={igst} total={total} roundOff={roundOff} proforma/></td>
-    </tr><tr><td colSpan={2} style={cell}><b>Amount Chargeable (In Words) :</b> {numberWords(total)}</td></tr>    <tr><td colSpan={2} style={{...cell,textAlign:"right",verticalAlign:"bottom",borderBottom:"1px solid #777"}}><b>For {company?.name || ""}</b><br/>{company?.signatureUrl && <img src={company.signatureUrl} alt="Authorised signature" style={{display:"inline-block",width:`${Math.max(60,Math.min(320,Number(company.signatureWidth||160)))}px`,height:`${Math.max(25,Math.min(140,Number(company.signatureHeight||60)))}px`,objectFit:"contain",objectPosition:"right bottom"}}/>}<br/>Authorised Signatory</td></tr></tbody></table>
-  </>;
+    </tr>
+<tr><td colSpan={2} style={cell}><b>Amount Chargeable (In Words) :</b> {numberWords(total)}</td></tr><tr><td colSpan={2} style={{...cell,textAlign:"right",verticalAlign:"bottom",borderBottom:"1px solid #777"}}><SignatoryBlock invoice={invoice} hideAuthMarks={hideAuthMarks}/></td></tr></tbody></table>  </>;
 
   const taxDocument = <>
     <div style={{ textAlign:"right",fontWeight:700,padding:"0 4px 3px" }}>Original - Buyer&apos;s copy</div>
@@ -185,8 +212,8 @@ export function YoInvoiceTemplate({ invoice }: { invoice: InvoicePrintData }) {
       <tr><td colSpan={2} style={cell}><b>Bank Detail</b><br/>BENEFICIARY: {invoice.bankHolderName || company?.bankHolderName || company?.name || ""}<br/>BANK NAME: {invoice.bankName || company?.bankName || ""}<br/>A/C NO: {invoice.bankAccountNumber || company?.bankAccountNumber || ""}<br/>IFSC CODE: {invoice.bankIfscCode || company?.bankIfscCode || ""}<br/>BRANCH: {invoice.bankBranchName || company?.bankBranchName || ""}</td></tr>
       {invoice.termsAndConditions?.trim() && <tr><td colSpan={2} style={{...cell,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}><b>Terms &amp; Conditions</b><br/>{invoice.termsAndConditions}</td></tr>}
       <tr><td colSpan={2} style={cell}><b>Declaration</b> Computerized generated Invoice. Signature not required <span style={{float:"right"}}>E &amp; OE</span></td></tr>
-      <tr><td colSpan={2} style={{...cell,textAlign:"right",verticalAlign:"bottom",borderTop:0}}><b>For {company?.name||""}</b><br/>{company?.signatureUrl && <img src={company.signatureUrl} alt="Authorised signature" style={{display:"inline-block",width:`${Math.max(60,Math.min(320,Number(company.signatureWidth||160)))}px`,height:`${Math.max(25,Math.min(140,Number(company.signatureHeight||60)))}px`,objectFit:"contain",objectPosition:"right bottom"}}/>}<br/>Authorised Signatory</td></tr>
-    </tbody></table>
+      <tr><td colSpan={2} style={{...cell,textAlign:"right",verticalAlign:"bottom",borderTop:0}}><SignatoryBlock invoice={invoice} hideAuthMarks={hideAuthMarks}/></td></tr>    
+</tbody></table>
   </>;
 
   return <div id="invoice-print" className="yo-invoice-print" style={shell}>

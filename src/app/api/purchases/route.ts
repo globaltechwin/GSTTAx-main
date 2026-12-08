@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
         take: pageSize,
         include: {
           items: true,
-          company: { select: { id: true, name: true, gstNo: true, panNo: true, phone: true, email: true, address: true, state: true, stateCode: true, logoUrl: true, signatureUrl: true, signatureWidth: true, signatureHeight: true } },
+          company: { select: { id: true, name: true, gstNo: true, panNo: true, phone: true, email: true, address: true, state: true, stateCode: true, logoUrl: true, signatureUrl: true, signatureWidth: true, signatureHeight: true, sealUrl: true, sealWidth: true, sealHeight: true } },
           workspace: {
             select: { id: true, username: true, firstName: true, lastName: true },
           },
@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
     const company = companyId
       ? await prisma.company.findFirst({
           where: { id: companyId, adminId: access.user.workspaceId, status: "active" },
-          select: { id: true, logoUrl: true, signatureUrl: true, signatureWidth: true, signatureHeight: true },
+          select: { id: true, name: true, address: true, gstNo: true, panNo: true, phone: true, email: true, state: true, stateCode: true, logoUrl: true, signatureUrl: true, signatureWidth: true, signatureHeight: true, sealUrl: true, sealWidth: true, sealHeight: true },
         })
       : null;
     if (companyId && !company) return NextResponse.json({ error: "Selected company is invalid for this workspace" }, { status: 400 });
@@ -117,10 +117,21 @@ export async function POST(request: NextRequest) {
       data: {
         adminId: access.user.workspaceId!,
         companyId: companyId || null,
+        companyName: company?.name ?? null,
+        companyAddress: company?.address ?? null,
+        companyGstin: company?.gstNo ?? null,
+        companyPanNo: company?.panNo ?? null,
+        companyPhone: company?.phone ?? null,
+        companyEmail: company?.email ?? null,
+        companyState: company?.state ?? null,
+        companyStateCode: company?.stateCode ?? null,
         logoUrl: company?.logoUrl ?? null,
         signatureUrl: company?.signatureUrl ?? null,
         signatureWidth: company?.signatureWidth ?? null,
         signatureHeight: company?.signatureHeight ?? null,
+        sealUrl: company?.sealUrl ?? null,
+        sealWidth: company?.sealWidth ?? null,
+        sealHeight: company?.sealHeight ?? null,
         termsAndConditions: termsAndConditionsSnapshot,
         gstNo: gstNo || null,
         partyName,

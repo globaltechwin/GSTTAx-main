@@ -9,6 +9,7 @@ import type { Company } from "@/lib/data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Stamp } from "lucide-react";
 import {
   Building2, CalendarDays, FileText, CreditCard, Users, ShieldCheck,
   Mail, Phone, MapPin, Layers3, ImagePlus, PenLine, Upload, Save,
@@ -81,6 +82,9 @@ export function CompanyForm({ company, onSubmit, onCancel, isLoading }: CompanyF
       signatureUrl: company?.signatureUrl ?? "",
       signatureWidth: company?.signatureWidth ?? 160,
       signatureHeight: company?.signatureHeight ?? 60,
+      sealUrl: company?.sealUrl ?? "",
+      sealWidth: company?.sealWidth ?? 90,
+      sealHeight: company?.sealHeight ?? 90,
     },
   });
 
@@ -109,6 +113,9 @@ export function CompanyForm({ company, onSubmit, onCancel, isLoading }: CompanyF
       signatureUrl: company.signatureUrl ?? "",
       signatureWidth: company.signatureWidth ?? 160,
       signatureHeight: company.signatureHeight ?? 60,
+      sealUrl: company?.sealUrl ?? "",
+      sealWidth: company?.sealWidth ?? 90,
+      sealHeight: company?.sealHeight ?? 90,
     });
   }, [company, reset]);
 
@@ -116,8 +123,12 @@ export function CompanyForm({ company, onSubmit, onCancel, isLoading }: CompanyF
   const signatureUrl = watch("signatureUrl");
   const signatureWidth = watch("signatureWidth") ?? 160;
   const signatureHeight = watch("signatureHeight") ?? 60;
+  const sealUrl = watch("sealUrl");
+  const sealWidth = watch("sealWidth") ?? 90;
+  const sealHeight = watch("sealHeight") ?? 90;
 
-  const readImage = (file: File | undefined, field: "logoUrl" | "signatureUrl", label: string) => {
+
+  const readImage = (file: File | undefined, field: "logoUrl" | "signatureUrl" | "sealUrl", label: string) => {
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) {
       window.alert(`${label} must be 2 MB or smaller`);
@@ -233,7 +244,7 @@ export function CompanyForm({ company, onSubmit, onCancel, isLoading }: CompanyF
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="bankIfscCode" className="text-xs font-semibold text-slate-700">IFSC Code</Label>
-              <Input id="bankIfscCode" maxLength={20} className={fieldClass} {...register("bankIfscCode")} aria-invalid={!!errors.bankIfscCode} />
+              <Input id="bankIfscCode" maxLength={100} className={fieldClass} {...register("bankIfscCode")} aria-invalid={!!errors.bankIfscCode} />
               {errors.bankIfscCode && <p className="text-xs text-red-600" role="alert">{errors.bankIfscCode.message}</p>}
             </div>
             <div className="space-y-1.5 md:col-span-2">
@@ -293,6 +304,34 @@ export function CompanyForm({ company, onSubmit, onCancel, isLoading }: CompanyF
             </div>
           </div>
         </section>
+
+        <section className="rounded-2xl border border-blue-100 bg-white p-4 shadow-sm sm:p-5">
+       <SectionHeading icon={Stamp} title="Company Seal" description="Upload a transparent round/rectangular seal image for all billing documents" />
+       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:items-center">
+         <div className="flex min-h-24 items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-50 p-2">
+           {sealUrl ? <img src={sealUrl} alt="Company seal preview" style={{ width: `${sealWidth}px`, height: `${sealHeight}px` }} className="max-h-28 max-w-full object-contain" /> : <div className="flex flex-col items-center gap-1 text-slate-400"><Stamp className="size-5" /><span className="text-xs">No seal uploaded</span></div>}
+         </div>
+         <div className="space-y-3">
+           <div>
+             <label className="relative inline-flex h-9 cursor-pointer items-center gap-2 overflow-hidden rounded-xl border border-violet-300 bg-violet-50 px-3.5 text-xs font-semibold text-violet-700 transition hover:bg-violet-100">
+               <Upload className="size-3.5" />Choose Seal
+               <input type="file" accept="image/png,image/jpeg,image/webp" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" onChange={(event) => {
+                 const input = event.currentTarget;
+                 const image = input.files?.[0];
+                 input.value = "";
+                 readImage(image, "sealUrl", "Company Seal");
+               }} />
+             </label>
+             <p className="mt-1.5 text-xs text-slate-500">Transparent PNG/JPEG/WEBP · Maximum 2 MB</p>
+             {sealUrl && <button type="button" className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:text-red-700" onClick={() => setValue("sealUrl", "", { shouldDirty: true })}><Trash2 className="size-3" />Remove seal</button>}
+           </div>
+           <div className="grid grid-cols-2 gap-3">
+             <div className="space-y-1"><Label htmlFor="sealWidth" className="text-xs font-semibold text-slate-700">Seal width (px)</Label><Input id="sealWidth" type="number" min="40" max="300" className={fieldClass} {...register("sealWidth", { valueAsNumber: true })} /></div>
+             <div className="space-y-1"><Label htmlFor="sealHeight" className="text-xs font-semibold text-slate-700">Seal height (px)</Label><Input id="sealHeight" type="number" min="40" max="300" className={fieldClass} {...register("sealHeight", { valueAsNumber: true })} /></div>
+           </div>
+         </div>
+       </div>
+     </section>
       </div>
 
       <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 bg-white px-5 py-4 sm:px-6">

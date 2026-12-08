@@ -59,10 +59,15 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
             address: true,
             gstNo: true,
             phone: true,
+            state: true,
+            stateCode: true,
             logoUrl: true,
             signatureUrl: true,
             signatureWidth: true,
             signatureHeight: true,
+            sealUrl: true,
+            sealWidth: true,
+            sealHeight: true,
             bankName: true,
             bankHolderName: true,
             bankAccountNumber: true,
@@ -82,10 +87,15 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         companyId: company?.id ?? null,
         companyName: company?.name || clean(body.companyName), companyAddress: company?.address || clean(body.companyAddress) || null, companyGstin: company?.gstNo || clean(body.companyGstin) || null, companyPhone: company?.phone || clean(body.companyPhone) || null,
         ...(companyChanged ? {
+          companyState: company?.state ?? null,
+          companyStateCode: company?.stateCode ?? null,
           logoUrl: company?.logoUrl ?? null,
           signatureUrl: company?.signatureUrl ?? null,
           signatureWidth: company?.signatureWidth ?? null,
           signatureHeight: company?.signatureHeight ?? null,
+          sealUrl: company?.sealUrl ?? null,
+          sealWidth: company?.sealWidth ?? null,
+          sealHeight: company?.sealHeight ?? null,
           bankName: company?.bankName ?? null,
           bankHolderName: company?.bankHolderName ?? null,
           bankAccountNumber: company?.bankAccountNumber ?? null,
@@ -99,7 +109,6 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         ...(body.issueNow ? { status: "ISSUED" } : {}),
       }, include: { items: true } });
     });
-    return NextResponse.json(updated);
     return NextResponse.json(updated);
   } catch (error) {
     console.error("Delivery challan update failed", error);

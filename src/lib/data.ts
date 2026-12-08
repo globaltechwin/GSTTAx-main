@@ -23,6 +23,9 @@ export interface Company {
   signatureWidth?: number;
   signatureHeight?: number;
   workspace?: WorkspaceSummary | null;
+  sealUrl?: string | null;
+  sealWidth?: number | null;
+  sealHeight?: number | null;
 }
 
 export interface WorkspaceSummary {
@@ -80,15 +83,29 @@ export interface Invoice {
   amount: string;
   total: string;
   date: string;
+  sealUrl?: string | null;
+  sealWidth?: number | null;
+  sealHeight?: number | null;
 }
 
 export interface Purchase {
   id: number;
   companyId?: number | null;
+  companyName?: string | null;
+  companyAddress?: string | null;
+  companyGstin?: string | null;
+  companyPanNo?: string | null;
+  companyPhone?: string | null;
+  companyEmail?: string | null;
+  companyState?: string | null;
+  companyStateCode?: string | null;
   logoUrl?: string | null;
   signatureUrl?: string | null;
   signatureWidth?: number | null;
   signatureHeight?: number | null;
+  sealUrl?: string | null;
+  sealWidth?: number | null;
+  sealHeight?: number | null;
   termsAndConditions?: string | null;
   company?: { id: number; name: string; stateCode?: string | null; state?: string | null; gstNo?: string | null; panNo?: string | null; phone?: string | null; email?: string | null; address?: string | null; logoUrl?: string | null; signatureUrl?: string | null; signatureWidth?: number | null; signatureHeight?: number | null } | null;
   gstNo: string;

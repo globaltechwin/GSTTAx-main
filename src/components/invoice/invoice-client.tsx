@@ -33,6 +33,7 @@ import {
   RefreshCw,
   ChevronDown,
   Printer,
+  FileDown,
   Pencil,
 } from "lucide-react";
 import Link from "next/link";
@@ -506,24 +507,29 @@ export function InvoiceClient({ documentType = "TAX_INVOICE" }: { documentType?:
                   View Details
                 </Link>
                 <Link
-                  href={`${portalBase}/${isProforma ? "proforma-invoices" : "invoices"}/${invoice.id}`}
+                  href={`${portalBase}/${isProforma ? "proforma-invoices" : "invoices"}/${invoice.id}?mode=print`}
                   onClick={(e) => e.stopPropagation()}
                   className="text-foreground hover:bg-muted/60 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
                 >
                   <Printer className="text-muted-foreground size-4" />
-                  Print / PDF
+                  Print
                 </Link>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    alert(`Invoice ${invoice.orderId} sent!`);
-                    setOpenMenuId(null);
-                  }}
+                <Link
+                  href={`${portalBase}/${isProforma ? "proforma-invoices" : "invoices"}/${invoice.id}?mode=pdf`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="text-foreground hover:bg-muted/60 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
+                >
+                  <FileDown className="text-muted-foreground size-4" />
+                  PDF
+                </Link>
+                <Link
+                  href={`${portalBase}/${isProforma ? "proforma-invoices" : "invoices"}/${invoice.id}?mode=send`}
+                  onClick={(e) => e.stopPropagation()}
                   className="text-foreground hover:bg-muted/60 flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
                 >
                   <Send className="text-muted-foreground size-4" />
                   Send Invoice
-                </button>
+                </Link>
                 {(user.role === "ADMIN" || canPerform(user.actionPermissions, isProforma ? "proforma-invoices" : "invoices", "update")) && <Link
                   href={`${portalBase}/${isProforma ? "proforma-invoices" : "invoices"}/${invoice.id}/edit`}
                   onClick={(e) => e.stopPropagation()}

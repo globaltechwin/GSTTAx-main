@@ -31,15 +31,29 @@ type CompanyProfile = {
   signatureUrl?: string | null;
   signatureWidth?: number | null;
   signatureHeight?: number | null;
+  sealUrl?: string | null;
+  sealWidth?: number | null;
+  sealHeight?: number | null;
 } & BankDetails;
 type PO = {
   id: number;
   termsAndConditions?: string | null;
   companyId?: number | null;
+  companyName?: string | null;
+  companyAddress?: string | null;
+  companyGstin?: string | null;
+  companyPanNo?: string | null;
+  companyPhone?: string | null;
+  companyEmail?: string | null;
+  companyState?: string | null;
+  companyStateCode?: string | null;
   company?: CompanyProfile | null;
   signatureUrl?: string | null;
   signatureWidth?: number | null;
   signatureHeight?: number | null;
+  sealUrl?: string | null;
+  sealWidth?: number | null;
+  sealHeight?: number | null;
   poNumber: string;
   vendorName: string;
   orderDate: string;
@@ -108,8 +122,25 @@ const buildPurchaseOrderHtml = (po: PO & { logoUrl?: string | null }) => {
   const bankSection = bankDetails
     ? `<section class="bank"><h3>Bank Details</h3>${bankDetails}</section>`
     : "";
-  const logoUrl = po.logoUrl || po.company?.logoUrl || null;
-  return `<!doctype html><html><head><title>${safe(po.poNumber)}</title><style>@page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;padding:0;color:#222;margin:0}.company{display:flex;align-items:center;gap:14px;border-bottom:1px solid #999;padding-bottom:10px;margin-bottom:12px}.logo{max-width:130px;max-height:80px;object-fit:contain}.company-info{flex:1}.company-info h1{font-size:19px;margin:0 0 6px}.meta{line-height:1.6}h2{text-align:center;margin:12px 0}table{width:100%;border-collapse:collapse;margin-top:12px}td,th{border:1px solid #555;padding:8px;text-align:left}.right{text-align:right}.bank{margin-top:14px;line-height:1.55}.bank h3{margin:0 0 4px;font-size:13px}.terms{margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}.signature{margin-top:22px;text-align:right;break-inside:avoid;page-break-inside:avoid}.signature img{display:block;object-fit:contain;object-position:right bottom;margin-left:auto}.muted{color:#555}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}@media print{body{padding:0}}</style></head><body>${profile ? `<header class="company">${logoUrl ? `<img class="logo" src="${safe(logoUrl)}" alt="Company logo">` : ""}<div class="company-info"><h1>${safe(profile.name)}</h1><div class="meta">${profile.address ? `${safe(profile.address)}<br>` : ""}${profile.state ? `State: ${safe(profile.state)}${profile.stateCode ? ` Code: ${safe(profile.stateCode)}` : ""}<br>` : ""}${profile.gstNo ? `GSTIN: ${safe(profile.gstNo)}<br>` : ""}${profile.panNo ? `PAN: ${safe(profile.panNo)}<br>` : ""}${profile.phone ? `Phone: ${safe(profile.phone)} ` : ""}${profile.email ? `Email: ${safe(profile.email)}` : ""}</div></div></header>` : ""}<h2>PURCHASE ORDER</h2>${po.senderDetails ? `<p><b>Sender Details:</b><br>${safe(po.senderDetails).replace(/\n/g, "<br>")}</p>` : ""}<div class="meta"><b>PO No:</b> ${safe(po.poNumber)}<br><b>Vendor:</b> ${safe(po.vendorName)}<br><b>Date:</b> ${safe(new Date(po.orderDate).toLocaleDateString())}</div><table><thead><tr><th>#</th><th>Product</th><th>HSN/SAC</th><th>Qty</th><th>UOM</th><th>Rate</th><th>Discount %</th><th>GST %</th><th>Total</th></tr></thead><tbody>${po.items.map((item, index) => `<tr><td>${index + 1}</td><td>${safe(item.description ? `${item.productName}<br>${item.description}` : item.productName)}</td><td>${safe(item.hsnSac || "")}</td><td>${safe(item.quantity)}</td><td>${safe(item.uom)}</td><td>${safe(item.unitRate ?? "")}</td><td>${safe(item.discountRate ?? "0")}</td><td>${safe(item.taxRate ?? "0")}</td><td>${safe(item.totalAmount)}</td></tr>`).join("")}</tbody></table><h3 class="right">Grand Total: ₹ ${safe(po.grandTotal)}</h3>${bankSection}${po.termsAndConditions?.trim()?`<section class="terms"><b>Terms &amp; Conditions</b><br>${safe(po.termsAndConditions)}</section>`:""}<div class="signature">${po.signatureUrl ? `<img src="${safe(po.signatureUrl)}" style="width:${Math.max(60, Math.min(320, Number(po.signatureWidth || 160)))}px;height:${Math.max(25, Math.min(140, Number(po.signatureHeight || 60)))}px" alt="Authorised signatory signature">` : ""}<p>Authorised Signatory</p></div></body></html>`;
+  const headerCompany = {
+    name: po.companyName ?? profile?.name ?? "",
+    address: po.companyAddress ?? profile?.address ?? "",
+    state: po.companyState ?? profile?.state ?? "",
+    stateCode: po.companyStateCode ?? profile?.stateCode ?? "",
+    gstNo: po.companyGstin ?? profile?.gstNo ?? "",
+    panNo: po.companyPanNo ?? profile?.panNo ?? "",
+    phone: po.companyPhone ?? profile?.phone ?? "",
+    email: po.companyEmail ?? profile?.email ?? "",
+  };
+  const hasHeader = Boolean(headerCompany.name || profile);
+  const logoUrl = po.logoUrl || null;
+  const sealUrl = po.sealUrl || null;
+  const sigUrl = po.signatureUrl || null;
+  const sealW = Math.max(40, Math.min(240, Number(po.sealWidth || 90)));
+  const sealH = Math.max(40, Math.min(240, Number(po.sealHeight || 90)));
+  const sigW = Math.max(60, Math.min(320, Number(po.signatureWidth || 160)));
+  const sigH = Math.max(25, Math.min(140, Number(po.signatureHeight || 60)));
+  return `<!doctype html><html><head><title>${safe(po.poNumber)}</title><style>@page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;padding:0;color:#222;margin:0}.company{display:flex;align-items:center;gap:14px;border-bottom:1px solid #999;padding-bottom:10px;margin-bottom:12px}.logo{max-width:130px;max-height:80px;object-fit:contain}.company-info{flex:1}.company-info h1{font-size:19px;margin:0 0 6px}.meta{line-height:1.6}h2{text-align:center;margin:12px 0}table{width:100%;border-collapse:collapse;margin-top:12px}td,th{border:1px solid #555;padding:8px;text-align:left}.right{text-align:right}.bank{margin-top:14px;line-height:1.55}.bank h3{margin:0 0 4px;font-size:13px}.terms{margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}.signature{margin-top:22px;text-align:right;break-inside:avoid;page-break-inside:avoid}.sig-row{display:inline-flex;align-items:center;justify-content:flex-end;margin:4px 0}.sig-row img{object-fit:contain}.muted{color:#555}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}@media print{body{padding:0}}</style></head><body>${hasHeader ? `<header class="company">${logoUrl ? `<img class="logo" src="${safe(logoUrl)}" alt="Company logo">` : ""}<div class="company-info"><h1>${safe(headerCompany.name)}</h1><div class="meta">${headerCompany.address ? `${safe(headerCompany.address)}<br>` : ""}${headerCompany.state ? `State: ${safe(headerCompany.state)}${headerCompany.stateCode ? ` Code: ${safe(headerCompany.stateCode)}` : ""}<br>` : ""}${headerCompany.gstNo ? `GSTIN: ${safe(headerCompany.gstNo)}<br>` : ""}${headerCompany.panNo ? `PAN: ${safe(headerCompany.panNo)}<br>` : ""}${headerCompany.phone ? `Phone: ${safe(headerCompany.phone)} ` : ""}${headerCompany.email ? `Email: ${safe(headerCompany.email)}` : ""}</div></div></header>` : ""}<h2>PURCHASE ORDER</h2>${po.senderDetails ? `<p><b>Sender Details:</b><br>${safe(po.senderDetails).replace(/\n/g, "<br>")}</p>` : ""}<div class="meta"><b>PO No:</b> ${safe(po.poNumber)}<br><b>Vendor:</b> ${safe(po.vendorName)}<br><b>Date:</b> ${safe(new Date(po.orderDate).toLocaleDateString())}</div><table><thead><tr><th>#</th><th>Product</th><th>HSN/SAC</th><th>Qty</th><th>UOM</th><th>Rate</th><th>Discount %</th><th>GST %</th><th>Total</th></tr></thead><tbody>${po.items.map((item, index) => `<tr><td>${index + 1}</td><td>${safe(item.description ? `${item.productName}<br>${item.description}` : item.productName)}</td><td>${safe(item.hsnSac || "")}</td><td>${safe(item.quantity)}</td><td>${safe(item.uom)}</td><td>${safe(item.unitRate ?? "")}</td><td>${safe(item.discountRate ?? "0")}</td><td>${safe(item.taxRate ?? "0")}</td><td>${safe(item.totalAmount)}</td></tr>`).join("")}</tbody></table><h3 class="right">Grand Total: ₹ ${safe(po.grandTotal)}</h3>${bankSection}${po.termsAndConditions?.trim()?`<section class="terms"><b>Terms &amp; Conditions</b><br>${safe(po.termsAndConditions)}</section>`:""}<div class="signature">${headerCompany.name ? `<div><b>For ${safe(headerCompany.name)}</b></div>` : ""}${(sealUrl || sigUrl) ? `<div class="sig-row">${sealUrl ? `<img src="${safe(sealUrl)}" style="width:${sealW}px;height:${sealH}px;margin-right:${sigUrl ? "-14px" : "0px"};opacity:0.92" alt="Company seal">` : ""}${sigUrl ? `<img src="${safe(sigUrl)}" style="width:${sigW}px;height:${sigH}px;object-position:right bottom;position:relative;z-index:1" alt="Authorised signatory signature">` : ""}</div>` : ""}<p>Authorised Signatory</p></div></body></html>`;
 };
 
 const print = (po: PO & { logoUrl?: string | null }) => {

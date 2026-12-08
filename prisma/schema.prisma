@@ -24,11 +24,14 @@ model Company {
   signatureUrl      String?         @map("signature_url") @db.LongText
   signatureWidth    Int             @default(160) @map("signature_width")
   signatureHeight   Int             @default(60) @map("signature_height")
+  sealUrl           String?         @map("seal_url") @db.LongText
+  sealWidth         Int             @default(90) @map("seal_width")
+  sealHeight        Int             @default(90) @map("seal_height")
   state             String?         @db.VarChar(50)
   stateCode         String?         @map("state_code") @db.VarChar(5)
   bankHolderName    String?         @map("bank_holder_name") @db.VarChar(100)
   bankAccountNumber String?         @map("bank_account_number") @db.VarChar(30)
-  bankIfscCode      String?         @map("bank_ifsc_code") @db.VarChar(20)
+  bankIfscCode      String?         @map("bank_ifsc_code") @db.VarChar(100)
   bankName          String?         @map("bank_name") @db.VarChar(100)
   bankBranchName    String?         @map("bank_branch_name") @db.VarChar(100)
   website           String?         @db.VarChar(200)
@@ -53,6 +56,11 @@ model ToCompany {
   address         String?   @db.Text
   state           String?   @db.VarChar(50)
   stateCode       String?   @map("state_code") @db.VarChar(5)
+  bankHolderName    String?   @map("bank_holder_name") @db.VarChar(100)
+  bankAccountNumber String?   @map("bank_account_number") @db.VarChar(30)
+  bankIfscCode      String?   @map("bank_ifsc_code") @db.VarChar(100)
+  bankName          String?   @map("bank_name") @db.VarChar(100)
+  bankBranchName    String?   @map("bank_branch_name") @db.VarChar(100)
   date            DateTime  @db.Date
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
@@ -116,7 +124,7 @@ model Invoice {
   stateCode          String?       @map("state_code") @db.VarChar(5)
   bankHolderName     String?       @map("bank_holder_name") @db.VarChar(100)
   bankAccountNumber  String?       @map("bank_account_number") @db.VarChar(50)
-  bankIfscCode       String?       @map("bank_ifsc_code") @db.VarChar(20)
+  bankIfscCode       String?       @map("bank_ifsc_code") @db.VarChar(100)
   bankName           String?       @map("bank_name") @db.VarChar(100)
   bankBranchName     String?       @map("bank_branch_name") @db.VarChar(100)
   billToName         String?       @map("bill_to_name") @db.VarChar(200)
@@ -132,10 +140,22 @@ model Invoice {
   shipToState        String?       @map("ship_to_state") @db.VarChar(50)
   shipToStateCode    String?       @map("ship_to_state_code") @db.VarChar(5)
   termsAndConditions String?       @map("terms_and_conditions") @db.Text
+  companyName        String?       @map("company_name") @db.VarChar(200)
+  companyAddress     String?       @map("company_address") @db.Text
+  companyGstin       String?       @map("company_gstin") @db.VarChar(50)
+  companyPanNo       String?       @map("company_pan_no") @db.VarChar(20)
+  companyEmail       String?       @map("company_email") @db.VarChar(100)
+  companyPhone       String?       @map("company_phone") @db.VarChar(100)
+  companyState       String?       @map("company_state") @db.VarChar(50)
+  companyStateCode   String?       @map("company_state_code") @db.VarChar(5)
+  companyWebsite     String?       @map("company_website") @db.VarChar(200)
   logoUrl            String?       @map("logo_url") @db.LongText
   signatureUrl       String?       @map("signature_url") @db.LongText
   signatureWidth     Int?          @map("signature_width")
   signatureHeight    Int?          @map("signature_height")
+  sealUrl            String?       @map("seal_url") @db.LongText
+  sealWidth          Int?          @map("seal_width")
+  sealHeight         Int?          @map("seal_height")
   phone              String?       @map("phone") @db.VarChar(100)
   adminId            Int?          @map("admin_id")
   items              InvoiceItem[]
@@ -181,10 +201,21 @@ model Purchase {
   gstNo           String?        @map("gst_no") @db.VarChar(50)
   companyId       Int?           @map("company_id")
   company         Company?       @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  companyName      String?        @map("company_name") @db.VarChar(200)
+  companyAddress   String?        @map("company_address") @db.Text
+  companyGstin     String?        @map("company_gstin") @db.VarChar(50)
+  companyPanNo     String?        @map("company_pan_no") @db.VarChar(20)
+  companyPhone     String?        @map("company_phone") @db.VarChar(100)
+  companyEmail     String?        @map("company_email") @db.VarChar(100)
+  companyState     String?        @map("company_state") @db.VarChar(50)
+  companyStateCode String?        @map("company_state_code") @db.VarChar(5)
   logoUrl         String?        @map("logo_url") @db.LongText
   signatureUrl    String?        @map("signature_url") @db.LongText
   signatureWidth  Int?           @map("signature_width")
   signatureHeight Int?           @map("signature_height")
+  sealUrl            String?       @map("seal_url") @db.LongText
+  sealWidth          Int?          @map("seal_width")
+  sealHeight         Int?          @map("seal_height")
   termsAndConditions String?     @map("terms_and_conditions") @db.Text
   partyName       String         @map("party_name") @db.VarChar(100)
   invoiceNo       String         @map("invoice_no") @db.VarChar(50)
@@ -323,15 +354,26 @@ model PurchaseOrder {
   shippingAddress    String?             @map("shipping_address") @db.Text
   senderDetails      String?             @map("sender_details") @db.Text
   companyId          Int?                @map("company_id")
+  companyName        String?             @map("company_name") @db.VarChar(200)
+  companyAddress     String?             @map("company_address") @db.Text
+  companyGstin       String?             @map("company_gstin") @db.VarChar(50)
+  companyPanNo       String?             @map("company_pan_no") @db.VarChar(20)
+  companyPhone       String?             @map("company_phone") @db.VarChar(100)
+  companyEmail       String?             @map("company_email") @db.VarChar(100)
+  companyState       String?             @map("company_state") @db.VarChar(50)
+  companyStateCode   String?             @map("company_state_code") @db.VarChar(5)
   logoUrl            String?             @map("logo_url") @db.LongText
   signatureUrl       String?             @map("signature_url") @db.LongText
   signatureWidth     Int?                @map("signature_width")
   signatureHeight    Int?                @map("signature_height")
+  sealUrl            String?             @map("seal_url") @db.LongText
+  sealWidth          Int?                @map("seal_width")
+  sealHeight         Int?                @map("seal_height")
   termsAndConditions String?             @map("terms_and_conditions") @db.Text
   bankName           String?             @map("bank_name") @db.VarChar(100)
   bankHolderName     String?             @map("bank_holder_name") @db.VarChar(100)
   bankAccountNumber  String?             @map("bank_account_number") @db.VarChar(30)
-  bankIfscCode       String?             @map("bank_ifsc_code") @db.VarChar(20)
+  bankIfscCode       String?             @map("bank_ifsc_code") @db.VarChar(100)
   bankBranchName     String?             @map("bank_branch_name") @db.VarChar(100)
   subtotal           Decimal             @default(0) @db.Decimal(14, 2)
   discountAmount     Decimal             @default(0) @map("discount_amount") @db.Decimal(14, 2)
@@ -541,14 +583,19 @@ model DeliveryChallan {
   companyAddress   String?               @map("company_address") @db.Text
   companyGstin     String?               @map("company_gstin") @db.VarChar(50)
   companyPhone     String?               @map("company_phone") @db.VarChar(30)
+  companyState     String?               @map("company_state") @db.VarChar(50)
+  companyStateCode String?               @map("company_state_code") @db.VarChar(5)
   logoUrl          String?               @map("logo_url") @db.LongText
   signatureUrl     String?               @map("signature_url") @db.LongText
   signatureWidth   Int?                  @map("signature_width")
   signatureHeight  Int?                  @map("signature_height")
+  sealUrl            String?       @map("seal_url") @db.LongText
+  sealWidth          Int?          @map("seal_width")
+  sealHeight         Int?          @map("seal_height")
   bankName         String?               @map("bank_name") @db.VarChar(100)
   bankHolderName   String?               @map("bank_holder_name") @db.VarChar(100)
   bankAccountNumber String?              @map("bank_account_number") @db.VarChar(30)
-  bankIfscCode     String?               @map("bank_ifsc_code") @db.VarChar(20)
+  bankIfscCode     String?               @map("bank_ifsc_code") @db.VarChar(100)
   bankBranchName   String?               @map("bank_branch_name") @db.VarChar(100)
   recipientId      Int?                  @map("recipient_id")
   recipientName    String                @map("recipient_name") @db.VarChar(200)

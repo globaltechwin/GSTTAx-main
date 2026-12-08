@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
   if (access instanceof NextResponse) return access;
   try {
     const body = await request.json();
-    const { name, gstNo, state, stateCode, bankName, bankHolderName, bankAccountNumber, bankIfscCode, bankBranchName, email, date, status, ssiNo, panNo, phone, esiNo, address, epfNo, logoUrl, signatureUrl, signatureWidth, signatureHeight } = body;
+    const { name, gstNo, state, stateCode, bankName, bankHolderName, bankAccountNumber, bankIfscCode, bankBranchName, email, date, status, ssiNo, panNo, phone, esiNo, address, epfNo, logoUrl, signatureUrl, signatureWidth, signatureHeight, sealUrl, sealWidth, sealHeight } = body;
 
     if (!name || !date) {
       return NextResponse.json({ error: "Name and date are required" }, { status: 400 });
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
       !isValidBankField(bankName, 100) ||
       !isValidBankField(bankHolderName, 100) ||
       !isValidBankField(bankAccountNumber, 30) ||
-      !isValidBankField(bankIfscCode, 20) ||
+      !isValidBankField(bankIfscCode, 100) ||
       !isValidBankField(bankBranchName, 100)
     ) {
       return NextResponse.json({ error: "One or more bank details exceed the allowed length" }, { status: 400 });
@@ -110,6 +110,9 @@ export async function POST(request: NextRequest) {
         signatureUrl: typeof signatureUrl === "string" ? signatureUrl : null,
         signatureWidth: Number.isInteger(Number(signatureWidth)) ? Math.min(600, Math.max(40, Number(signatureWidth))) : 160,
         signatureHeight: Number.isInteger(Number(signatureHeight)) ? Math.min(300, Math.max(20, Number(signatureHeight))) : 60,
+        sealUrl: typeof sealUrl === "string" ? sealUrl : null,
+        sealWidth: Number.isInteger(Number(sealWidth)) ? Math.min(300, Math.max(40, Number(sealWidth))) : 90,
+        sealHeight: Number.isInteger(Number(sealHeight)) ? Math.min(300, Math.max(40, Number(sealHeight))) : 90,
       },
     });
 

@@ -8,7 +8,7 @@ export const companySchema = z.object({
   bankName: z.string().max(100).optional(),
   bankHolderName: z.string().max(100).optional(),
   bankAccountNumber: z.string().max(30).optional(),
-  bankIfscCode: z.string().max(20).optional(),
+  bankIfscCode: z.string().max(100).optional(),
   bankBranchName: z.string().max(100).optional(),
   email: z
     .string()
@@ -26,12 +26,20 @@ export const companySchema = z.object({
   signatureUrl: z.string().max(12000000).optional().nullable(),
   signatureWidth: z.coerce.number().int().min(40).max(600).optional(),
   signatureHeight: z.coerce.number().int().min(20).max(300).optional(),
+  sealUrl: z.string().max(12000000).optional().nullable(),
+  sealWidth: z.coerce.number().int().min(40).max(300).optional(),
+  sealHeight: z.coerce.number().int().min(40).max(300).optional(),
 }); 
 
 export type CompanyFormData = z.infer<typeof companySchema>;
 
 export const toCompanySchema = z.object({
   name: z.string().trim().min(1, "Company name is required").max(100, "Company name is too long"),
+  bankName: z.string().trim().max(100).optional().or(z.literal("")),
+  bankHolderName: z.string().trim().max(100).optional().or(z.literal("")),
+  bankAccountNumber: z.string().trim().max(30).optional().or(z.literal("")),
+  bankIfscCode: z.string().trim().max(100).optional().or(z.literal("")),
+  bankBranchName: z.string().trim().max(100).optional().or(z.literal("")),
   gstNo: z.string().trim().max(50).optional().or(z.literal("")),
   vendorCode: z.string().trim().max(50).optional().or(z.literal("")),
   email: z.string().trim().max(100).optional().or(z.literal("")).refine((value) => !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), "Invalid email address"),
@@ -143,13 +151,13 @@ export const invoiceSchema = z.object({
   stateCode: optionalInvoiceText(5),
   bankHolderName: optionalInvoiceText(100),
   bankAccountNumber: optionalInvoiceText(50),
-  bankIfscCode: optionalInvoiceText(20),
+  bankIfscCode: optionalInvoiceText(100),
   bankName: optionalInvoiceText(100),
   bankBranchName: optionalInvoiceText(100),
   billToName: optionalInvoiceText(200),
   billToAddress: optionalInvoiceText(500),
   billToGstin: optionalInvoiceText(50),
-  billToEmail: optionalInvoiceText(100),
+  billToEmail: optionalInvoiceText(100),  
   billToState: optionalInvoiceText(50),
   billToStateCode: optionalInvoiceText(5),
   shipToName: optionalInvoiceText(200),
