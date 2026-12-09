@@ -8,13 +8,57 @@ import type { ToCompany } from "@/lib/data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Save, X, AlertCircle } from "lucide-react";
+import {
+  Building2,
+  CalendarDays,
+  FileText,
+  Hash,
+  Mail,
+  MapPin,
+  MapPinned,
+  Save,
+  X,
+  Loader2,
+  AlertCircle,
+  type LucideIcon,
+} from "lucide-react";
 
 interface ToCompanyFormProps {
   company?: ToCompany;
   onSubmit: (data: ToCompanyFormData) => void | Promise<boolean | void>;
   onCancel: () => void;
   isLoading?: boolean;
+}
+
+const fieldClass =
+  "h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 shadow-sm transition placeholder:text-slate-400 hover:border-slate-300 focus-visible:border-blue-500 focus-visible:ring-4 focus-visible:ring-blue-500/10";
+
+function normalizeDateInput(value?: string | Date | null): string {
+  if (!value) return new Date().toISOString().split("T")[0];
+  const raw = typeof value === "string" ? value : value.toISOString();
+  return raw.includes("T") ? raw.split("T")[0] : raw.slice(0, 10);
+}
+
+function SectionHeading({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description?: string;
+}) {
+  return (
+    <div className="mb-4 flex items-center gap-3 border-b border-blue-100 pb-3">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+        <Icon className="size-[18px]" />
+      </span>
+      <div className="min-w-0">
+        <h3 className="text-sm font-bold tracking-tight text-slate-900">{title}</h3>
+        {description && <p className="mt-0.5 text-xs text-slate-500">{description}</p>}
+      </div>
+    </div>
+  );
 }
 
 export function ToCompanyForm({ company, onSubmit, onCancel, isLoading }: ToCompanyFormProps) {
@@ -35,117 +79,207 @@ export function ToCompanyForm({ company, onSubmit, onCancel, isLoading }: ToComp
       address: company?.address ?? "",
       state: company?.state ?? "",
       stateCode: company?.stateCode ?? "",
-      date: company?.date ?? new Date().toISOString().split("T")[0],
+      date: normalizeDateInput(company?.date),
     },
   });
 
   useEffect(() => {
-    if (company) {
-      reset({
-        name: company.name,
-        gstNo: company.gstNo,
-        vendorCode: company.vendorCode,
-        email: company.email ?? "",
-        address: company.address ?? "",
-        state: company.state ?? "",
-        stateCode: company.stateCode ?? "",
-        date: company.date,
-      });
-    }
+    if (!company) return;
+    reset({
+      name: company.name ?? "",
+      gstNo: company.gstNo ?? "",
+      vendorCode: company.vendorCode ?? "",
+      email: company.email ?? "",
+      address: company.address ?? "",
+      state: company.state ?? "",
+      stateCode: company.stateCode ?? "",
+      date: normalizeDateInput(company.date),
+    });
   }, [company, reset]);
 
   const handleSubmitForm = async (data: ToCompanyFormData) => {
     setServerError(null);
     const result = await onSubmit(data);
     if (result === false) {
-      setServerError("A to-company with this name already exists");
+      setServerError("A To Company (Sales) record with this name already exists");
     }
   };
 
   return (
-    <form onSubmit={handleSubmit(handleSubmitForm)} className="space-y-5">
-      {serverError && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-600">
-          <AlertCircle className="size-4 shrink-0" />
-          {serverError}
-        </div>
-      )}
+    <form onSubmit={handleSubmit(handleSubmitForm)} className="flex min-h-0 flex-1 flex-col" noValidate>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain rounded-xl bg-slate-50/70 p-3 sm:p-5">
+        {serverError && (
+          <div
+            className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            role="alert"
+          >
+            <AlertCircle className="size-4 shrink-0" />
+            <span>{serverError}</span>
+          </div>
+        )}
 
-      <div className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="name" className="text-sm font-medium">
-            Company Name <span className="text-destructive">*</span>
-          </Label>
-          <Input
-            id="name"
-            placeholder="Enter company name"
-            {...register("name")}
-            aria-invalid={!!errors.name}
+        <section className="rounded-2xl border border-blue-100 bg-white p-4 shadow-sm sm:p-5">
+          <SectionHeading
+            icon={Building2}
+            title="Customer / Sales Company Identity"
+            description="Buyer name, registration date, vendor code, and billing email"
           />
-          {errors.name && (
-            <p className="text-destructive text-xs" role="alert">
-              {errors.name.message}
-            </p>
-          )}
-        </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="gstNo" className="text-sm font-medium">
-            GST No
-          </Label>
-          <Input id="gstNo" placeholder="Enter GST number" {...register("gstNo")} />
-        </div>
+          <div className="grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="name" className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <Building2 className="size-3.5 text-blue-700" />
+                Company Name <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                id="name"
+                placeholder="Enter buyer / company name"
+                className={fieldClass}
+                {...register("name")}
+                aria-invalid={!!errors.name}
+              />
+              {errors.name && (
+                <p className="text-xs text-red-600" role="alert">
+                  {errors.name.message}
+                </p>
+              )}
+            </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="vendorCode" className="text-sm font-medium">
-            Vendor Code
-          </Label>
-          <Input id="vendorCode" placeholder="Enter vendor code" {...register("vendorCode")} />
-        </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="date" className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <CalendarDays className="size-3.5 text-blue-700" />
+                Date <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                id="date"
+                type="date"
+                className={fieldClass}
+                {...register("date")}
+                aria-invalid={!!errors.date}
+              />
+              {errors.date && (
+                <p className="text-xs text-red-600" role="alert">
+                  {errors.date.message}
+                </p>
+              )}
+            </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="email" className="text-sm font-medium">Email</Label>
-          <Input id="email" type="email" placeholder="Enter email address" {...register("email")} aria-invalid={!!errors.email} />
-          {errors.email && <p className="text-destructive text-xs" role="alert">{errors.email.message}</p>}
-        </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="vendorCode" className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <Hash className="size-3.5 text-blue-700" />
+                Vendor Code
+              </Label>
+              <Input
+                id="vendorCode"
+                placeholder="Enter vendor / customer code"
+                className={fieldClass}
+                {...register("vendorCode")}
+              />
+            </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="address" className="text-sm font-medium">Address</Label>
-          <textarea id="address" rows={3} placeholder="Enter full address" {...register("address")} className="border-input bg-background placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-md border px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px]" />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-2">
-            <Label htmlFor="state" className="text-sm font-medium">State</Label>
-            <Input id="state" placeholder="Enter state" {...register("state")} />
+            <div className="space-y-1.5">
+              <Label htmlFor="email" className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <Mail className="size-3.5 text-blue-700" />
+                Email
+              </Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="Enter email address"
+                className={fieldClass}
+                {...register("email")}
+                aria-invalid={!!errors.email}
+              />
+              {errors.email && (
+                <p className="text-xs text-red-600" role="alert">
+                  {errors.email.message}
+                </p>
+              )}
+            </div>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="stateCode" className="text-sm font-medium">State Code</Label>
-            <Input id="stateCode" placeholder="e.g. 33" {...register("stateCode")} />
+        </section>
+
+        <section className="rounded-2xl border border-blue-100 bg-white p-4 shadow-sm sm:p-5">
+          <SectionHeading
+            icon={MapPinned}
+            title="GST & Billing Location"
+            description="Tax registration and state code used for CGST/SGST vs IGST calculation"
+          />
+
+          <div className="grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2">
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="gstNo" className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <FileText className="size-3.5 text-blue-700" />
+                GST No
+              </Label>
+              <Input
+                id="gstNo"
+                placeholder="Enter 15-character GSTIN"
+                className={`${fieldClass} font-mono uppercase`}
+                {...register("gstNo")}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="state" className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <MapPinned className="size-3.5 text-blue-700" />
+                State
+              </Label>
+              <Input
+                id="state"
+                placeholder="e.g. Tamil Nadu"
+                className={fieldClass}
+                {...register("state")}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="stateCode" className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <Hash className="size-3.5 text-blue-700" />
+                State Code
+              </Label>
+              <Input
+                id="stateCode"
+                placeholder="e.g. 33"
+                maxLength={5}
+                className={fieldClass}
+                {...register("stateCode")}
+              />
+            </div>
+
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="address" className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <MapPin className="size-3.5 text-blue-700" />
+                Address
+              </Label>
+              <textarea
+                id="address"
+                rows={3}
+                placeholder="Enter full billing / shipping address"
+                {...register("address")}
+                className={`${fieldClass} h-auto min-h-[84px] resize-y py-2.5`}
+              />
+            </div>
           </div>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="date" className="text-sm font-medium">
-            Date <span className="text-destructive">*</span>
-          </Label>
-          <Input id="date" type="date" {...register("date")} aria-invalid={!!errors.date} />
-          {errors.date && (
-            <p className="text-destructive text-xs" role="alert">
-              {errors.date.message}
-            </p>
-          )}
-        </div>
-
-        
+        </section>
       </div>
 
-      <div className="border-border/60 flex items-center justify-end gap-3 border-t pt-5">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={isLoading}>
+      <div className="mt-4 flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-white pt-4 sm:flex-row sm:items-center sm:justify-end">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          disabled={isLoading}
+          className="h-10 w-full rounded-xl border-slate-200 px-4 text-slate-700 hover:bg-slate-50 sm:w-auto"
+        >
           <X className="size-4" />
           Cancel
         </Button>
-        <Button type="submit" disabled={isLoading}>
+        <Button
+          type="submit"
+          disabled={isLoading}
+          className="h-10 w-full rounded-xl bg-gradient-to-r from-blue-600 to-indigo-700 px-5 font-semibold text-white shadow-md shadow-blue-600/20 hover:from-blue-700 hover:to-indigo-800 sm:w-auto"
+        >
           {isLoading ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
           {company ? "Update Company" : "Add Company"}
         </Button>

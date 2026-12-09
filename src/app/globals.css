@@ -458,7 +458,28 @@
   }
 
   @page {
-    size: A4 portrait;
-    margin: 0;
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+@media print {
+  html,
+  body {
+    width: 210mm;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  #invoice-print {
+    width: 190mm !important;
+    min-height: 275mm !important;
+    margin: 0 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    box-sizing: border-box !important;
   }
 }
+}
+

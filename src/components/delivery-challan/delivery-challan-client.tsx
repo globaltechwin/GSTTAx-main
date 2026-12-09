@@ -30,7 +30,8 @@ function PrintDocument({ challan, company }: { challan: Challan; company?: Compa
     { label: "IFSC Code", value: challan.bankIfscCode },
   ].filter((detail) => Boolean(detail.value));
 
-  return <article className="dc-print mx-auto w-full bg-white px-5 py-5 text-[13px] leading-[1.35] text-[#222]">
+  return <article className="dc-print mx-auto flex min-h-[281mm] w-full flex-col justify-between bg-white px-5 py-5 text-[13px] leading-[1.35] text-[#222]">
+    <div className="flex flex-1 flex-col">
     <div className="dc-company-header flex items-start justify-between gap-5">
   <div className="min-w-0">
     <div className="mb-1 text-[12px] font-bold">From</div>
@@ -56,7 +57,7 @@ function PrintDocument({ challan, company }: { challan: Challan; company?: Compa
     )}
   </div>
     {challan.logoUrl && <img src={challan.logoUrl} alt="Company logo" className="max-h-20 max-w-32 object-contain" />}
-</div>
+</div></div>
     <h2 className="mb-2 mt-2 text-center text-[18px] font-bold">Delivery Challan</h2>
     <section className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] border border-black px-2 py-2 text-[12px]">
       <div className="pr-3"><b>To</b><div className="font-semibold">{challan.recipientName}</div><div className="whitespace-pre-line">{challan.recipientAddress || ""}</div><div>State: {challan.recipientState || "—"}</div><div>GSTN: {challan.recipientGstin || "—"}</div></div>

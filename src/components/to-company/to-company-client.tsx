@@ -837,13 +837,18 @@ export function ToCompanyClient() {
       </div>
 
       {/* Dialog Overlay */}
-      {dialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
+        {dialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6">
           <div
             className="absolute inset-0 bg-black/50 backdrop-blur-sm"
             onClick={() => !actionLoading && setDialog(null)}
           />
-          <div className="border-border/60 bg-card relative mx-4 w-full max-w-lg rounded-2xl border p-6 shadow-2xl">
+          <div
+            className={cn(
+              "border-border/60 bg-card relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-2xl border p-4 shadow-2xl sm:max-h-[calc(100dvh-3rem)] sm:p-6",
+              dialog.type === "delete" ? "max-w-md" : "max-w-3xl"
+            )}
+          >
             <div className="mb-5 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div
