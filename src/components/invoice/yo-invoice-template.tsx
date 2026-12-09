@@ -69,7 +69,7 @@ function SellerText({ invoice }: { invoice: InvoicePrintData }) {
   const stateCode = invoice.companyStateCode ?? c?.stateCode ?? "";
   const gstNo = invoice.companyGstin ?? c?.gstNo ?? "";
   return <>
-    <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 3 }}>{name}</div>
+    <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 3, marginTop: 3 }}>{name}</div>
     <div style={{ whiteSpace: "pre-line" }}>{address}</div>
     {phone && <div>Phone: {phone}</div>}
     {(state || stateCode) && <div>State: {state || "—"}{stateCode ? `  Code: ${stateCode}` : ""}</div>}
@@ -142,7 +142,7 @@ export function YoInvoiceTemplate({ invoice, hideAuthMarks = false }: { invoice:
     current.taxable += row.base; current.tax += row.tax; hsnMap.set(key, current);
   });
   const hsnRows = Array.from(hsnMap.values());
-  const shell: CSSProperties = { width: "190mm", maxWidth: "190mm", minHeight: "281mm", margin: "0 auto", padding: "3mm", boxSizing: "border-box", background: "#fff", color: "#111", border: "1px solid #777", fontFamily: "Arial, Helvetica, sans-serif", fontSize: 10, lineHeight: 1.22, display: "flex", flexDirection: "column" };
+  const shell: CSSProperties = { width: "190mm", maxWidth: "190mm", minHeight: "281mm", margin: "0 auto", padding: "7mm", boxSizing: "border-box", background: "#fff", color: "#111", border: "1px solid #777", fontFamily: "Arial, Helvetica, sans-serif", fontSize: 12, lineHeight: 1.22, display: "flex", flexDirection: "column" };
   const logoSrc = invoice.logoUrl || company?.logoUrl;
 
   const proformaDocument = <>
@@ -151,7 +151,7 @@ export function YoInvoiceTemplate({ invoice, hideAuthMarks = false }: { invoice:
         <td style={{ ...cell, borderBottom: 0 }}><SellerText invoice={invoice}/></td>
         <td style={{ ...cell, borderBottom: 0, textAlign: "center", verticalAlign: "middle" }}><CompanyLogo invoice={invoice} maxHeight={88}/></td>
       </tr>
-      <tr><td colSpan={2} style={{ ...head, fontSize: 15, padding: "5px" }}>Proforma Invoice</td></tr>
+      <tr><td colSpan={2} style={{ ...head, fontSize: 19, padding: "7px" }}>Proforma Invoice</td></tr>
       <tr>
         <td style={cell}><BuyerText invoice={invoice}/></td>
         <td style={{ ...cell, padding: 0 }}><table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed" }}><tbody>
@@ -162,10 +162,10 @@ export function YoInvoiceTemplate({ invoice, hideAuthMarks = false }: { invoice:
       <tr><td colSpan={2} style={cell}><b>Dear Sir,</b><br/>We are pleased to confirm your order for the following product as per terms and conditions mentioned below.</td></tr>
     </tbody></table>
     <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-      <table style={{ ...table, marginTop: 0, flex: 1, height: "100%" }}><colgroup>{["5%","51%","10%","6%","8%","6%","6%","8%"].map((w,i)=><col key={i} style={{width:w}}/>)}</colgroup><thead><tr>{["Sl No","Description of Goods","HSN Code","Qty","Rate","Per","Tax (%)","Amount"].map(h=><th key={h} style={head}>{h}</th>)}</tr></thead><tbody>
+      <table style={{ ...table, marginTop: 0, flex: 1, height: "100%", fontSize: 13 }}><colgroup>{["5%","19%","9%","3%","8%","5%","5%","8%"].map((w,i)=><col key={i} style={{width:w}}/>)}</colgroup><thead><tr>{["Sl No","Description of Goods","HSN Code","Qty","Rate","Per","Tax (%)","Amount"].map(h=><th key={h} style={head}>{h}</th>)}</tr></thead><tbody>
         {invoice.items.map((item,index)=><tr key={item.id || index}><td style={{...cell,textAlign:"center"}}>{index+1}</td><td style={cell}>{item.description || ""}</td><td style={{...cell,textAlign:"center"}}>{item.hsn || item.sac || ""}</td><td style={{...cell,textAlign:"center"}}>{item.quantity}</td><td style={{...cell,...right}}>{money(Number(item.price || 0))}</td><td style={{...cell,textAlign:"center"}}>{item.per || item.unit || "Nos"}</td><td style={{...cell,textAlign:"center"}}>{taxRows[index].rate}%</td><td style={{...cell,...right}}>{money(Number(item.amount || 0))}</td></tr>)}
         <tr>{Array.from({length:8}).map((_,i)=><td key={i} style={{...cell,borderTop:0,borderBottom:0,height:"100%"}}/>)}</tr>
-        <tr><td colSpan={3} style={{...cell,textAlign:"right",fontWeight:700}}>Total</td><td style={{...cell,textAlign:"center",fontWeight:700}}>{totalQty}</td><td colSpan={4} style={cell}/></tr>
+        <tr><td colSpan={3} style={{...cell,textAlign:"right",fontWeight:500}}>Total</td><td style={{...cell,textAlign:"center",fontWeight:700}}>{totalQty}</td><td colSpan={4} style={cell}/></tr>
       </tbody></table>
     </div>
     <table style={{...table,marginTop:0}}><colgroup><col style={{width:"58%"}}/><col style={{width:"42%"}}/></colgroup><tbody><tr>
@@ -177,7 +177,7 @@ export function YoInvoiceTemplate({ invoice, hideAuthMarks = false }: { invoice:
   const taxDocument = <>
     <div style={{ textAlign:"right",fontWeight:700,padding:"0 4px 3px" }}>Original - Buyer&apos;s copy</div>
     <table style={table}><colgroup><col style={{width:"58%"}}/><col style={{width:"42%"}}/></colgroup><tbody>
-      <tr><td colSpan={2} style={head}>Tax Invoice</td></tr>
+      <tr><td colSpan={2} style={{ ...head, fontSize: 17, padding: "7px" }}>Tax Invoice</td></tr>
       <tr>
         <td style={{...cell,verticalAlign:"top"}}><div style={{display:"flex",gap:8,alignItems:"flex-start"}}>{logoSrc && <div style={{width:"24%",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center"}}><CompanyLogo invoice={invoice} maxHeight={86}/></div>}<div style={{flex:1,minWidth:0}}><SellerText invoice={invoice}/></div></div></td>
         <td style={{...cell,padding:0,verticalAlign:"top"}}>
@@ -191,10 +191,10 @@ export function YoInvoiceTemplate({ invoice, hideAuthMarks = false }: { invoice:
                 ["Delivery Challan No.", invoice.challanNo || "—", "Dated", date(invoice.dateOfSupply)],
                 ["Delivered Through", invoice.transportMode || "—", "Destination", invoice.placeOfSupply || "—"],
               ].map((row, index) => <tr key={index}>
-                <td style={{...cell,fontWeight:700,fontSize:9,overflowWrap:"anywhere"}}>{row[0]}</td>
-                <td style={{...cell,fontSize:9,overflowWrap:"anywhere"}}>{row[1] || "—"}</td>
-                <td style={{...cell,fontWeight:700,fontSize:9,overflowWrap:"anywhere"}}>{row[2]}</td>
-                <td style={{...cell,fontSize:9,overflowWrap:"anywhere"}}>{row[3] || "—"}</td>
+                <td style={{...cell,fontWeight:700,fontSize:11.5,overflowWrap:"anywhere"}}>{row[0]}</td>
+                <td style={{...cell,fontSize:11.5,overflowWrap:"anywhere"}}>{row[1] || "—"}</td>
+                <td style={{...cell,fontWeight:700,fontSize:11.5,overflowWrap:"anywhere"}}>{row[2]}</td>
+                <td style={{...cell,fontSize:11.5,overflowWrap:"anywhere"}}>{row[3] || "—"}</td>
               </tr>)}
             </tbody>
           </table>
