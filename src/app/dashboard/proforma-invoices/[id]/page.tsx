@@ -4,7 +4,6 @@ import { Suspense, useState, useEffect, useRef } from "react";
 import { useParams, usePathname, useSearchParams } from "next/navigation";
 import { type InvoicePrintData } from "@/components/invoice/invoice-template";
 import { YoInvoiceTemplate } from "@/components/invoice/yo-invoice-template";
-import { downloadInvoicePdf } from "@/lib/invoice-pdf";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Printer, FileDown, Send, RefreshCw, AlertCircle } from "lucide-react";
 import Link from "next/link";
@@ -32,7 +31,6 @@ function InvoicePreviewContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [hideAuthMarks, setHideAuthMarks] = useState(initialMode === "print");
-  const [pdfBusy, setPdfBusy] = useState(false);
   const autoTriggeredRef = useRef(false);
 
   useEffect(() => {
@@ -58,24 +56,25 @@ function InvoicePreviewContent() {
     };
   }, [id]);
 
-  const handlePrintWithoutMarks = () => {
-    setHideAuthMarks(true);
+  const triggerPrintLayout = (withAuthMarks: boolean, openGmailAfter = false) => {
+    if (!invoice) return;
+    setHideAuthMarks(!withAuthMarks);
+
+    const docNo = (invoice.invoiceNo || invoice.orderId || `Invoice-${invoice.id}`).replace(
+      /[/\\?%*:|"<>]/g,
+      "-"
+    );
+    const previousTitle = document.title;
+    document.title = docNo;
+
+    const restoreTitle = () => {
+      document.title = previousTitle;
+      window.removeEventListener("afterprint", restoreTitle);
+    };
+    window.addEventListener("afterprint", restoreTitle);
+
     setTimeout(() => {
       window.print();
-    }, 100);
-  };
-
-  const handleDownloadPdf = async (openGmailAfter = false) => {
-    if (!invoice) return;
-    setHideAuthMarks(false);
-    setPdfBusy(true);
-    await new Promise((resolve) => setTimeout(resolve, 120));
-    try {
-      const docNo = (invoice.invoiceNo || invoice.orderId || `Invoice-${invoice.id}`).replace(
-        /[/\\?%*:|"<>]/g,
-        "-"
-      );
-      await downloadInvoicePdf("invoice-print", `${docNo}.pdf`);
 
       if (openGmailAfter) {
         const buyerEmail =
@@ -93,7 +92,7 @@ function InvoicePreviewContent() {
           `${isProforma ? "Proforma Invoice" : "Tax Invoice"} #${invoice.invoiceNo || invoice.orderId} - ${companyName}`
         );
         const body = encodeURIComponent(
-          `Dear ${invoice.billToName || invoice.toCompany?.name || "Customer"},\n\nPlease find attached ${isProforma ? "Proforma Invoice" : "Tax Invoice"} #${invoice.invoiceNo || invoice.orderId} (${docNo}.pdf) from ${companyName}.\n\n(Note: ${docNo}.pdf has been downloaded to your computer — please attach it to this email before sending.)\n\nRegards,\n${companyName}`
+          `Dear ${invoice.billToName || invoice.toCompany?.name || "Customer"},\n\nPlease find attached ${isProforma ? "Proforma Invoice" : "Tax Invoice"} #${invoice.invoiceNo || invoice.orderId} (${docNo}.pdf) from ${companyName}.\n\nRegards,\n${companyName}`
         );
         window.open(
           `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(recipients)}&su=${subject}&body=${body}`,
@@ -101,22 +100,20 @@ function InvoicePreviewContent() {
           "noopener,noreferrer"
         );
       }
-    } finally {
-      setPdfBusy(false);
-    }
+    }, 100);
   };
 
   useEffect(() => {
     if (!invoice || autoTriggeredRef.current) return;
     if (initialMode === "print") {
       autoTriggeredRef.current = true;
-      handlePrintWithoutMarks();
+      triggerPrintLayout(false, false);
     } else if (initialMode === "pdf") {
       autoTriggeredRef.current = true;
-      void handleDownloadPdf(false);
+      triggerPrintLayout(true, false);
     } else if (initialMode === "send") {
       autoTriggeredRef.current = true;
-      void handleDownloadPdf(true);
+      triggerPrintLayout(true, true);
     }
   }, [invoice, initialMode]);
 
@@ -192,18 +189,21 @@ function InvoicePreviewContent() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" onClick={handlePrintWithoutMarks} className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => triggerPrintLayout(false, false)}
+              className="gap-2"
+            >
               <Printer className="size-4" />
               Print
             </Button>
-            <Button onClick={() => void handleDownloadPdf(false)} disabled={pdfBusy} className="gap-2">
+            <Button onClick={() => triggerPrintLayout(true, false)} className="gap-2">
               <FileDown className="size-4" />
-              {pdfBusy ? "Generating PDF..." : "PDF"}
+              PDF
             </Button>
             <Button
               variant="secondary"
-              onClick={() => void handleDownloadPdf(true)}
-              disabled={pdfBusy}
+              onClick={() => triggerPrintLayout(true, true)}
               className="gap-2"
             >
               <Send className="size-4" />

@@ -28,10 +28,10 @@ function numberWords(value: number) {
 }
 
 type Item = InvoicePrintData["items"][number];
-const cell: CSSProperties = { border: "1px solid #777", padding: "3px 4px", verticalAlign: "top", overflowWrap: "anywhere" };
+const cell: CSSProperties = { border: "1px solid #777", padding: "4px 5px", verticalAlign: "top", overflowWrap: "break-word", wordBreak: "normal", lineHeight: 1.38 };
 const head: CSSProperties = { ...cell, textAlign: "center", fontWeight: 700, verticalAlign: "middle" };
 const label: CSSProperties = { fontWeight: 700 };
-const right: CSSProperties = { textAlign: "right", whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "normal", fontVariantNumeric: "tabular-nums" };
+const right: CSSProperties = { textAlign: "right", whiteSpace: "nowrap", overflowWrap: "break-word", wordBreak: "normal", fontVariantNumeric: "tabular-nums" };
 const table: CSSProperties = { width: "100%", borderCollapse: "collapse", tableLayout: "fixed" };
 
 function CompanyLogo({ invoice, maxHeight = 76 }: { invoice: InvoicePrintData; maxHeight?: number }) {
